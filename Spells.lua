@@ -126,9 +126,11 @@ end
 
 TotemTimers.UpdateSpellRank = UpdateSpellRank
 
+local RANK_ATTRIBUTES = { "*spell", "spell", "doublespell" }
+
 local function UpdateRank(button)
     for i = 1, 3 do
-        for _, type in pairs({ "*spell", "spell", "doublespell" }) do
+        for _, type in ipairs(RANK_ATTRIBUTES) do
             local spell = button:GetAttribute(type .. i)
             if spell then
                 local newRank = UpdateSpellRank(spell, (type == "doublespell") or button.useSpellNames)
@@ -140,7 +142,8 @@ local function UpdateRank(button)
                         newRank = SpellNames[SpellIDs.FlametongueWeapon].."("..lowerRank..")"
                     end
                 end
-                if newRank then
+                -- unchanged values aren't set again (each set runs the button's attribute snippets)
+                if newRank and newRank ~= spell then
                     button:SetAttribute(type .. i, newRank)
                 end
             end
@@ -200,11 +203,41 @@ else
     end
 end
 
-function TotemTimers.ChangedTalents()
+-- what the spell update depends on: specialization, active profile, the known spells with their highest known rank
+-- and the selected talents. Spell events often change none of it (SPELLS_CHANGED fires on mounting, zoning, ...).
+local signatureParts = {}
+local lastSignature
+
+local function SpellSignature()
+    wipe(signatureParts)
+    signatureParts[1] = tostring(TotemTimers.Specialization)
+    signatureParts[2] = tostring(TotemTimers.ActiveProfile)
+    for key, spellID in pairs(SpellIDs) do
+        if AvailableSpells[spellID] then
+            local name = SpellNames[spellID]
+            local rank = name and C_Spell.GetSpellIDForSpellIdentifier(name)
+            signatureParts[#signatureParts + 1] = key .. "=" .. tostring(rank or spellID)
+        end
+    end
+    -- in the fixed order of TalentSpells (AvailableTalents is refilled, its order can change)
+    for key in pairs(TotemTimers.TalentSpells or {}) do
+        if TotemTimers.AvailableTalents[key] then
+            signatureParts[#signatureParts + 1] = key
+        end
+    end
+    return table.concat(signatureParts, ",")
+end
+
+-- reads spells, talents and the active profile; the profile is executed and the buttons are updated only if any
+-- of them changed (or with force)
+function TotemTimers.ChangedTalents(force)
     TotemTimers.GetSpecialization()
     TotemTimers.GetSpells()
     TotemTimers.GetTalents()
     TotemTimers.SelectActiveProfile()
+    local signature = SpellSignature()
+    if not force and signature == lastSignature then return end
+    lastSignature = signature
     TotemTimers.ExecuteProfile()
     TotemTimers.UpdateSpellRanks()
 

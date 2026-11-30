@@ -189,12 +189,21 @@ function XiTimers.SetTimeStyle(style)
     end
 end
 
--- curves evaluated on remaining time: "below" up to point seconds, "above" after that
+-- curves evaluated on remaining time: "below" up to point seconds, "above" after that. Cached by point, below and
+-- above in nested tables with number keys (looked up every frame per running timer, no string keys built)
 local thresholdCurves = {}
 local function GetThresholdCurve(point, below, above)
-    local key = below..":"..above
-    thresholdCurves[key] = thresholdCurves[key] or {}
-    local curve = thresholdCurves[key][point]
+    local byPoint = thresholdCurves[point]
+    if not byPoint then
+        byPoint = {}
+        thresholdCurves[point] = byPoint
+    end
+    local byBelow = byPoint[below]
+    if not byBelow then
+        byBelow = {}
+        byPoint[below] = byBelow
+    end
+    local curve = byBelow[above]
     if not curve then
         curve = C_CurveUtil.CreateCurve()
         curve:SetType(Enum.LuaCurveType.Linear)
@@ -202,17 +211,24 @@ local function GetThresholdCurve(point, below, above)
         if point > 0 then curve:AddPoint(point, below) end
         curve:AddPoint(point + 0.01, above)
         curve:AddPoint(point + 86400, above)
-        thresholdCurves[key][point] = curve
+        byBelow[above] = curve
     end
     return curve
+end
+
+-- the quantized buff frame warning alpha, read once per pass of XiTimers.UpdateTimers (nil outside of it)
+local passWarningAlpha
+
+local function GetWarningAlpha()
+    if passWarningAlpha then return passWarningAlpha end
+    local alpha = BuffFrame.BuffAlphaValue or BuffFrame.AuraContainer:GetAuraWarningAlphaForDuration(0)
+    return floor(alpha * 50 + 0.5) / 50
 end
 
 -- warning flash alpha on remaining time: the current buff frame warning alpha up to point seconds, "above" (default 0) after that.
 -- The warning alpha is quantized to limit the number of cached curves.
 local function GetFlashAlpha(durObj, point, above)
-    local alpha = BuffFrame.BuffAlphaValue or BuffFrame.AuraContainer:GetAuraWarningAlphaForDuration(0)
-    alpha = floor(alpha * 50 + 0.5) / 50
-    return durObj:EvaluateRemainingDuration(GetThresholdCurve(point, alpha, above or 0))
+    return durObj:EvaluateRemainingDuration(GetThresholdCurve(point, GetWarningAlpha(), above or 0))
 end
 
 local emptyDuration
@@ -247,9 +263,12 @@ function XiTimers.UpdateTimers(self,elapsed)
     if XiTimers.updateInterval > 0 then nextUpdate = nextUpdate + elapsed end
     if nextUpdate >= XiTimers.updateInterval then
         nextUpdate = nextUpdate - XiTimers.updateInterval
+        passWarningAlpha = GetWarningAlpha()
         for i=1,XiTimers.nrOfTimers do
-            if Timers[i].active and Timers[i].running > 0 or Timers[i].barCurve then Timers[i]:Update(elapsed) end
-        end        
+            local timer = Timers[i]
+            if timer.active and timer.running > 0 or timer.barCurve then timer:Update(elapsed) end
+        end
+        passWarningAlpha = nil
     end
 end
 

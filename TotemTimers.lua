@@ -32,6 +32,8 @@ TotemTimers.ElementColors = {
 
 
 local updateAfterCombat = false
+-- the update after combat must execute the profile even if spells and talents are unchanged (setup in combat)
+local forceUpdateAfterCombat = false
 local macroNeedsUpdate = false
 -- character macros arrive from the server after PLAYER_ENTERING_WORLD, until then
 -- GetMacroIndexByName/GetNumMacros don't know them
@@ -48,6 +50,8 @@ local loadingScreenEnd = -ZONING_GRACE
 -- that data), from PLAYER_ENTERING_WORLD on everything reads right (and SPELLS_CHANGED follows). Spell and talent
 -- events in between are ignored (TotemTimers.IsLoadingWorld).
 local leftWorld = false
+-- the first spell update after entering the world executes the profile even if spells and talents read unchanged
+local forceSpellUpdate = false
 local loadingFrame = CreateFrame("Frame")
 loadingFrame:RegisterEvent("LOADING_SCREEN_ENABLED")
 loadingFrame:RegisterEvent("LOADING_SCREEN_DISABLED")
@@ -58,6 +62,7 @@ loadingFrame:SetScript("OnEvent", function(self, event)
         leftWorld = true
     elseif event == "PLAYER_ENTERING_WORLD" then
         leftWorld = false
+        forceSpellUpdate = true
     else
         loadingScreen = event == "LOADING_SCREEN_ENABLED"
         if not loadingScreen then
@@ -84,6 +89,30 @@ local spellsLoaded = false
 local function TrySetup()
     if TotemTimers_IsSetUp or not (enteredWorld and spellsLoaded) then return end
     TotemTimers.SetupGlobals()
+end
+
+-- spell and talent events come in bursts (and SPELLS_CHANGED often without a change): they are collected into one
+-- update SPELL_UPDATE_DELAY seconds later, which only executes the profile if spells, talents, specialization or
+-- profile changed (TotemTimers.ChangedTalents)
+local SPELL_UPDATE_DELAY = 0.3
+local spellUpdatePending = false
+
+local function RunSpellUpdate()
+    spellUpdatePending = false
+    if leftWorld then return end
+    if InCombatLockdown() then
+        updateAfterCombat = true
+        return
+    end
+    local force = forceSpellUpdate
+    forceSpellUpdate = false
+    TotemTimers.ChangedTalents(force)
+end
+
+local function ScheduleSpellUpdate()
+    if spellUpdatePending then return end
+    spellUpdatePending = true
+    C_Timer.After(SPELL_UPDATE_DELAY, RunSpellUpdate)
 end
 
 local function TotemTimers_OnEvent(self, event, ...)
@@ -117,8 +146,11 @@ local function TotemTimers_OnEvent(self, event, ...)
     elseif event == "PLAYER_REGEN_ENABLED" then
         --TotemTimers_ProcessQueue()
         if updateAfterCombat then
-            TotemTimers.ChangedTalents(true)
+            local force = forceUpdateAfterCombat or forceSpellUpdate
             updateAfterCombat = false
+            forceUpdateAfterCombat = false
+            forceSpellUpdate = false
+            TotemTimers.ChangedTalents(force)
         end
         if duplicateMacroCheckNeeded then
             TotemTimers.DeleteDuplicateMacros()
@@ -153,7 +185,7 @@ local function TotemTimers_OnEvent(self, event, ...)
         elseif InCombatLockdown() then
             updateAfterCombat = true
         else
-            TotemTimers.ChangedTalents(true)
+            ScheduleSpellUpdate()
         end
 
     elseif event == "UPDATE_BINDINGS" then
@@ -262,7 +294,9 @@ function TotemTimers.SetupGlobals()
     if select(2, UnitClass("player")) == "SHAMAN" then
         if InCombatLockdown() then
             updateAfterCombat = true
+            forceUpdateAfterCombat = true
         else
+            forceSpellUpdate = false
             TotemTimers.ChangedTalents(true)
         end
     end

@@ -129,11 +129,18 @@ function TotemTimers.CreateWeaponTracker()
         weapon.actionBar.buttons[i].useSpellNames = true
     end
     weapon.events = { "PLAYER_EQUIPMENT_CHANGED" }
+    if C_EventUtils.IsEventValid("WEAPON_ENCHANT_CHANGED") then
+        table.insert(weapon.events, "WEAPON_ENCHANT_CHANGED")
+    end
 
+    -- both events make the next update read the enchants (otherwise they are polled every POLL_INTERVAL seconds)
     weapon.button:SetScript("OnEvent", function(self, event, slot, ...)
-        if (slot == 16) then weapon.slotChanged[1] = true
-        elseif (slot == 17) then weapon.slotChanged[2] = true
+        if event == "PLAYER_EQUIPMENT_CHANGED" then
+            if (slot == 16) then weapon.slotChanged[1] = true
+            elseif (slot == 17) then weapon.slotChanged[2] = true
+            end
         end
+        weapon.pollNow = true
     end)
 
     TotemTimers.WeaponTracker = weapon
@@ -216,7 +223,19 @@ end
 -- enchant name for enchants about to expire
 local glowNames = {}
 
+-- the enchants are read every POLL_INTERVAL seconds (and right after WEAPON_ENCHANT_CHANGED/PLAYER_EQUIPMENT_CHANGED,
+-- pollNow), not every frame; the timer visuals are updated every frame (XiTimers.Update)
+local POLL_INTERVAL = 0.2
+local nextPoll = 0
+
 function TotemTimers.WeaponUpdate(self, elapsed)
+    nextPoll = nextPoll - (elapsed or 0)
+    if nextPoll > 0 and not weapon.pollNow then
+        XiTimers.Update(self, elapsed)
+        return
+    end
+    nextPoll = POLL_INTERVAL
+    weapon.pollNow = false
     local hands = weapon.numtimers or 1
     local showGlow = false
     local glowAll = false
@@ -283,7 +302,7 @@ function TotemTimers.WeaponUpdate(self, elapsed)
         TotemTimers.GamePad.SetWeaponGlow(glowEnabled and glowAll, glowEnabled and glowNames or nil)
     end
 
-    XiTimers.Update(self, 0)
+    XiTimers.Update(self, elapsed)
 end
 
 function TotemTimers.SetNumWeaponTimers()

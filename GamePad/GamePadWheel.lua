@@ -23,10 +23,12 @@ local TimerKeys = GamePad.TimerKeys
 -- center while the wheel is open (wheelArmed1/2 per stick), so a stick still pushed from moving doesn't pick a totem.
 -- Secure code has no clock, so the hold is measured in ticks of the secure state driver: a hidden secure frame with
 -- a unit watch on "player" is shown by SecureStateDriverManager on every update, its OnShow wrap counts the tick and
--- hides it again. The update interval of the state driver (0.2 s by default) is set to HOLD_UPDATE_TIME while bar
--- mode is active (its attribute "updatetime", set by a secure snippet; this applies to all state drivers) and set
--- back to 0.2 s with the slots. The unit watch is registered when the key goes down (first tick right away) and
--- removed on the release; HOLD_TICKS ticks open the wheel (0.2 - 0.3 s: the first tick comes right away, the next one within 0.1 s), the following ticks read the stick (every
+-- hides it again. The update interval of the state driver (0.2 s by default) is set to HOLD_UPDATE_TIME only while the
+-- ticker runs (its attribute "updatetime", set by the secure snippet SetTickRate; this applies to all state drivers of
+-- the whole UI, so it isn't kept low): from the key going down until the release or the wheel closing. The unit watch
+-- is registered when the key goes down (first tick right away) and removed on the release; HOLD_TICKS ticks open the
+-- wheel (0.2 - 0.4 s: the first tick comes right away, the next one when the running 0.2 s interval of the state
+-- driver ends, then every 0.1 s), the following ticks read the stick (every
 -- 0.1 s) and arm each stick once it is in the center. The wraps run in the navigation handler's environment
 -- (holdTicks, holdSlot, wheelOpen, wheelArmed1/2).
 -- The stick directions aren't keys (no PADRSTICK* key events), so the cast comes from the key release: the wraps
@@ -184,10 +186,21 @@ local WHEEL_ASSIGN_WRAP = [[
     end
 ]]
 
+-- SetTickRate: the state driver's update interval (all state drivers) is lowered to HOLD_UPDATE_TIME only while the
+-- hold ticker runs (a slot held, a wheel open), otherwise it is the default (argument: fast)
+local SET_TICK_RATE = [[
+    local fast = ...
+    local manager = self:GetFrameRef("statedriver")
+    if manager then
+        manager:SetAttribute("updatetime", self:GetAttribute(fast and "holdupdatetime" or "defaultupdatetime"))
+    end
+]]
+
 -- CloseWheel: closes the open wheel (also one left open after the release) and ends the ticks
 local CLOSE_WHEEL = [[
     local ticker = self:GetFrameRef("holdticker")
     if ticker then
+        self:RunAttribute("SetTickRate", false)
         UnregisterUnitWatch(ticker)
         ticker:Hide()
         ticker:ClearBindings()
@@ -242,6 +255,7 @@ local HOLD_TICK_ONSHOW = [[
         if holdTicks < (control:GetAttribute("holdticks") or 4) then return end
         local m = holdSlot:GetAttribute("ttHoldMenu")
         if not (m and control:RunAttribute("Count", m) > 0) then
+            control:RunAttribute("SetTickRate", false)
             UnregisterUnitWatch(self)
             return
         end
@@ -268,7 +282,10 @@ local HOLD_WRAP = [[
         holdTicks = 0
         holdSlot = self
         wheelOpen, wheelSticky, wheelArmed1, wheelArmed2 = false, false, false, false
-        if ticker then RegisterUnitWatch(ticker) end
+        if ticker then
+            control:RunAttribute("SetTickRate", true)
+            RegisterUnitWatch(ticker)
+        end
         return
     end
     -- a release without its press (the key went down before the wheel was left open): ignored while it is open
@@ -318,6 +335,7 @@ local HOLD_WRAP = [[
     elseif held then
         -- released before the wheel opened
         if ticker then
+            control:RunAttribute("SetTickRate", false)
             UnregisterUnitWatch(ticker)
             ticker:Hide()
         end
@@ -733,20 +751,6 @@ local function HideWheel()
     BlockSticksUntilCentered()
 end
 
--- update interval of the secure state driver (the hold ticks), set by a secure snippet so the state driver isn't
--- tainted
-local stateDriverTimeChanged = false
-local function SetStateDriverUpdateTime(time)
-    if not (GamePad.nav and SecureStateDriverManager) then return end
-    SecureHandlerSetFrameRef(GamePad.nav, "statedriver", SecureStateDriverManager)
-    GamePad.nav:SetAttribute("statedrivertime", time)
-    SecureHandlerExecute(GamePad.nav, [[
-        local manager = self:GetFrameRef("statedriver")
-        if manager then manager:SetAttribute("updatetime", self:GetAttribute("statedrivertime")) end
-    ]])
-    stateDriverTimeChanged = time ~= DEFAULT_STATE_DRIVER_UPDATE_TIME
-end
-
 local holdWrapped = {}
 local holdTicker
 
@@ -758,6 +762,14 @@ local function GetHoldTicker()
         SecureHandlerWrapScript(holdTicker, "OnShow", GamePad.nav, HOLD_TICK_ONSHOW)
         SecureHandlerSetFrameRef(GamePad.nav, "holdticker", holdTicker)
         GamePad.nav:SetAttribute("holdticks", HOLD_TICKS)
+        -- update interval of the secure state driver (the hold ticks), set by the secure snippet SetTickRate so
+        -- the state driver isn't tainted
+        if SecureStateDriverManager then
+            SecureHandlerSetFrameRef(GamePad.nav, "statedriver", SecureStateDriverManager)
+        end
+        GamePad.nav:SetAttribute("holdupdatetime", HOLD_UPDATE_TIME)
+        GamePad.nav:SetAttribute("defaultupdatetime", DEFAULT_STATE_DRIVER_UPDATE_TIME)
+        GamePad.nav:SetAttribute("SetTickRate", SET_TICK_RATE)
         GamePad.nav.ShowWheel = ShowWheel
         GamePad.nav.ArmWheel = ArmWheel
         GamePad.nav.HideWheel = HideWheel
@@ -799,7 +811,6 @@ function GamePad.SetupHoldWheel(bar, index, source, totemSlot)
     local menu = menuIndices[source]
     if not menu then return end
     GetHoldTicker()
-    if not stateDriverTimeChanged then SetStateDriverUpdateTime(HOLD_UPDATE_TIME) end
     slot:SetAttribute("ttHoldMenu", menu)
     slot:SetAttribute("ttTotemSlot", totemSlot)
     if not holdWrapped[slot] then
@@ -809,7 +820,7 @@ function GamePad.SetupHoldWheel(bar, index, source, totemSlot)
 end
 
 
--- closes a wheel left open and sets the update interval of the state driver back (bar mode ends, RestoreSlots)
+-- closes a wheel left open, which sets the update interval of the state driver back (bar mode ends, RestoreSlots)
 function GamePad.ReleaseHoldWheels()
     -- a wheel left open (bindings of the ticker, state of the secure environment)
     if holdTicker then
@@ -817,5 +828,4 @@ function GamePad.ReleaseHoldWheels()
         ClearOverrideBindings(holdTicker)
     end
     HideWheel()
-    if stateDriverTimeChanged then SetStateDriverUpdateTime(DEFAULT_STATE_DRIVER_UPDATE_TIME) end
 end

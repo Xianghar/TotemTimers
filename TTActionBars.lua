@@ -122,14 +122,22 @@ function TTActionBars:new(numbuttons, parent, secondanchor, directionanchor, bar
                                                   ]])                                                    
         -- dragging is only used by the totem menus: shift + drag picks the totem up (SetupTimers.lua)
         b:RegisterForDrag("LeftButton")
-        b:RegisterEvent("SPELL_UPDATE_COOLDOWN")
-        b:SetScript("OnEvent", function(self)            
-                local spell = self:GetAttribute("*spell1")
-                if spell then
-                    local durObj = C_Spell.GetSpellCooldownDuration(spell)
-                    if durObj then self.cooldown:SetCooldownFromDurationObject(durObj) end
-                 end
-            end)
+        -- the cooldown is only followed while the button is shown (SPELL_UPDATE_COOLDOWN comes with every cast),
+        -- showing it reads the cooldown
+        local function UpdateCooldown(self)
+            local spell = self:GetAttribute("*spell1")
+            if spell then
+                local durObj = C_Spell.GetSpellCooldownDuration(spell)
+                if durObj then self.cooldown:SetCooldownFromDurationObject(durObj) end
+            end
+        end
+        b:SetScript("OnEvent", UpdateCooldown)
+        b:HookScript("OnShow", function(self)
+            self:RegisterEvent("SPELL_UPDATE_COOLDOWN")
+            UpdateCooldown(self)
+        end)
+        b:HookScript("OnHide", function(self) self:UnregisterEvent("SPELL_UPDATE_COOLDOWN") end)
+        if b:IsVisible() then b:RegisterEvent("SPELL_UPDATE_COOLDOWN") end
         if bartype ~= "weapontimer" then 
             -- a macro entry (ttmacro, multicast menu: the TT Cast macro) makes the parent cast the macro instead of
             -- a spell (*spell1 nil, the timers then have no multicast spell)

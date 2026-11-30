@@ -79,7 +79,10 @@ end
 local animator = CreateFrame("Frame", nil, UIParent)
 animator:SetSize(1, 1)
 animator:SetPoint("TOPLEFT")
+-- the playing animations (only those of enabled slots and shown round glows play)
 local animations = setmetatable({}, { __mode = "k" })
+-- glow regions wider than this (width / height) get the glow in three parts (see CreateGlowFrame)
+local GLOW_WIDE_RATIO = 1.5
 -- hiding the UI (UIParent) stops the animations
 animator:SetScript("OnShow", function()
     for animation in pairs(animations) do
@@ -156,6 +159,9 @@ function AuraDisplay:GetConfig()
     if self.glow then
         -- the glow's outset follows the height of the region, a new size rebuilds the container
         config.glowHeight = math.floor(self.glow.region:GetHeight() + 0.5)
+        -- wide regions get the glow in three parts (see CreateGlowFrame); without a size yet as well
+        local width = self.glow.region:GetWidth() or 0
+        config.glowWide = not (width > 0 and width <= config.glowHeight * GLOW_WIDE_RATIO)
     end
     if self.image then
         -- the mask's margin follows the width of the region
@@ -180,7 +186,7 @@ function AuraDisplay:GetConfig()
 end
 
 local configKeys = { "timeShown", "timeStyle", "showBar", "showSwirl", "texture", "barColor", "backgroundColor", "font", "textColor",
-    "dotColor", "glowHeight", "imageWidth" }
+    "dotColor", "glowHeight", "glowWide", "imageWidth" }
 
 local function ConfigSignature(config)
     local parts = {}
@@ -247,7 +253,7 @@ function AuraDisplay:Build()
     container:SetUnit(self.unit)
 
     for _, slot in ipairs(self.slots) do
-        local regions = {}
+        local regions = { key = slot.key }
         local frameLevel = parent:GetFrameLevel() + slot.level
         local slotOk, err = pcall(container.AddAuraSlot, container, slot.key, slot.filter, {
             candidateFilters = { includeSpellIDs = slot.spellIDs },
@@ -381,9 +387,18 @@ end
 
 -- one frame of the glow in three parts, so it fits a wide region: the left and right halves of the square frame
 -- as ends (as wide as half the glow's height, so they keep their shape) and a thin strip from the frame's center
--- stretched in between (there the glow is only its straight top and bottom edge)
+-- stretched in between (there the glow is only its straight top and bottom edge). Regions about square (Gamepad UI
+-- buttons) get one texture per frame (capWidth nil): a third of the textures and animations.
 local GLOW_MIDDLE_STRIP = 0.02 -- width of the stretched center strip, share of the frame
 local function CreateGlowFrame(glow, file, left, right, top, bottom, capWidth, alpha)
+    if not capWidth then
+        local texture = glow:CreateTexture(nil, "OVERLAY")
+        texture:SetAllPoints(glow)
+        texture:SetTexture(file)
+        texture:SetTexCoord(left, right, top, bottom)
+        texture:SetAlpha(alpha)
+        return { texture }
+    end
     local center = (left + right) / 2
     local strip = (right - left) * GLOW_MIDDLE_STRIP / 2
     local parts = {}
@@ -439,8 +454,24 @@ function AuraDisplay.CreateRoundGlow(parent)
     parent:HookScript("OnSizeChanged", UpdateSize)
     local ok, animation = pcall(CreateGlowAnimation, CreateRoundGlowFrames(glow))
     if ok then
-        animation:Play()
-        animations[animation] = true
+        -- plays only while the glow is visible (the frame isn't below a frame with secret visibility, its scripts
+        -- can be hooked); if the hooks fail it always plays
+        local hooked = pcall(function()
+            glow:HookScript("OnShow", function()
+                if not animations[animation] then
+                    animation:Play()
+                    animations[animation] = true
+                end
+            end)
+            glow:HookScript("OnHide", function()
+                animation:Stop()
+                animations[animation] = nil
+            end)
+        end)
+        if not hooked then
+            animation:Play()
+            animations[animation] = true
+        end
     end
     glow:Hide()
     return glow
@@ -477,7 +508,7 @@ function AuraDisplay:InitGlowButton(button, frameLevel, regions)
         local atlas = C_Texture.GetAtlasInfo(GLOW_ATLAS)
         local file = atlas and (atlas.file or atlas.filename)
         if not file then return end
-        local capWidth = (height + 2 * outset) / 2
+        local capWidth = self.config.glowWide and (height + 2 * outset) / 2 or nil
         frames = {}
         local cellWidth = (atlas.rightTexCoord - atlas.leftTexCoord) / GLOW_COLUMNS
         local cellHeight = (atlas.bottomTexCoord - atlas.topTexCoord) / GLOW_ROWS
@@ -493,9 +524,8 @@ function AuraDisplay:InitGlowButton(button, frameLevel, regions)
     -- targets below a frame with secret visibility might be refused, the glow then stays static
     local ok, animation = pcall(CreateGlowAnimation, frames)
     if ok then
-        animation:Play()
-        animations[animation] = true
         regions.animation = animation
+        self:UpdateAnimation(regions)
     end
 end
 
@@ -559,8 +589,7 @@ function AuraDisplay:InitImageButton(button, frameLevel, regions)
         end)
         if ok then
             regions.animation = animation
-            animation:Play()
-            animations[animation] = true
+            self:UpdateAnimation(regions)
         end
     end
 end
@@ -674,6 +703,21 @@ function AuraDisplay:AddSlot(key, spellIDs, level, filter)
     self:ScheduleBuild()
 end
 
+-- the animation of a slot (glow, image pulse; runs on the animator) plays only while the slot is enabled
+function AuraDisplay:UpdateAnimation(regions)
+    local animation = regions.animation
+    if not animation then return end
+    if self.slotEnabled[regions.key] ~= false then
+        if not animations[animation] then
+            animation:Play()
+            animations[animation] = true
+        end
+    elseif animations[animation] then
+        animation:Stop()
+        animations[animation] = nil
+    end
+end
+
 -- enabling slots works on existing slot buttons, so no rebuild is needed
 function AuraDisplay:SetSlotEnabled(key, enabled)
     enabled = enabled and true or false
@@ -682,6 +726,7 @@ function AuraDisplay:SetSlotEnabled(key, enabled)
     if container and self.regions[key] and container:IsAuraSlotEnabled(key) ~= enabled then
         container:SetAuraSlotEnabled(key, enabled)
     end
+    if self.regions[key] then self:UpdateAnimation(self.regions[key]) end
 end
 
 -- rereads the auras of the unit, e.g. after the target changed (the container only marks itself dirty, so this
