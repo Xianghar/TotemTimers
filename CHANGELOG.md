@@ -1,5 +1,9 @@
 # TotemTimers
 
+## 20.32
+- Fixed detecting current specialization
+- Some performance improvements
+
 ## 20.31
 - Added maelstrom to edit mode
 

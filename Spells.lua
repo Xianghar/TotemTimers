@@ -169,39 +169,35 @@ end
 
 TotemTimers.Specialization = 2
 
--- get specialization, if no points are spent (e.g. talents reset) do not change specialization
-
-if LE_EXPANSION_LEVEL_CURRENT >= LE_EXPANSION_CATACLYSM then
-    function TotemTimers.GetSpecialization()
-        local specfunc = GetPrimaryTalentTree or C_SpecializationInfo.GetSpecialization
-        local spec = specfunc()
-        if spec and spec > 0 then
-            TotemTimers.Specialization = spec
-        elseif not TotemTimers.Specialization then
-            TotemTimers.Specialization = 2
+-- specialization = the talent tree with the most points spent (C_SpecializationInfo.GetSpecialization doesn't work
+-- on Forever). The trees are the node groups of the class talent tree, in the order the talent frame shows them
+-- (Camelot ClassTalentsFrameMixin:RefreshTreeHeaders). Without spent points or talent data: 2 (Enhancement).
+function TotemTimers.GetSpecialization()
+    local spec, maxSpent = 2, 0
+    local configID = C_ClassTalents and C_ClassTalents.GetActiveConfigID()
+    local configInfo = configID and C_Traits.GetConfigInfo(configID)
+    local treeID = configInfo and configInfo.treeIDs and configInfo.treeIDs[1]
+    if treeID then
+        local displayInfos = C_Traits.GetGroupDisplayInfoByTreeID(treeID) or {}
+        local groupIDs = {}
+        for i, displayInfo in ipairs(displayInfos) do
+            groupIDs[i] = displayInfo.groupID
         end
-        TotemTimers.AddDebug("Spec: "..TotemTimers.Specialization)
-    end
-else
-
-    if not GetTalentTabInfo then
-        function TotemTimers.GetSpecialization()
-            TotemTimers.Specialization = 2
+        local spentByGroup = {}
+        for _, groupInfo in ipairs(C_Traits.GetGroupCurrencyInfo(configID, groupIDs) or {}) do
+            local currencyInfo = groupInfo.currencyInfos and groupInfo.currencyInfos[1]
+            spentByGroup[groupInfo.traitNodeGroupID] = currencyInfo and currencyInfo.spent or 0
         end
-    else
-        function TotemTimers.GetSpecialization()
-            local pointsSpent = 0
-            for i=1,3 do
-                local points = select(LE_EXPANSION_LEVEL_CURRENT < LE_EXPANSION_WRATH_OF_THE_LICH_KING and 5 or 3, GetTalentTabInfo(i))
-                if points and points > pointsSpent then
-                    pointsSpent = points
-                    TotemTimers.Specialization = i
-                end
+        for i, groupID in ipairs(groupIDs) do
+            local spent = spentByGroup[groupID] or 0
+            if spent > maxSpent then
+                spec, maxSpent = i, spent
             end
-            TotemTimers.AddDebug("Spec: "..TotemTimers.Specialization)
         end
     end
+    TotemTimers.Specialization = spec
 end
+
 
 -- what the spell update depends on: specialization, active profile, the known spells with their highest known rank
 -- and the selected talents. Spell events often change none of it (SPELLS_CHANGED fires on mounting, zoning, ...).
