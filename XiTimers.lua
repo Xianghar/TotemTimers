@@ -415,6 +415,7 @@ function XiTimers:new(nroftimers, unclickable)
     self.button.hotkey = _G["XiTimers_Timer"..XiTimers.nrOfTimers.."HotKey"]
     self.button.rangeCount = _G["XiTimers_Timer"..XiTimers.nrOfTimers.."RangeCount"]
 	self.button.normalTexture = _G["XiTimers_Timer"..XiTimers.nrOfTimers.."NormalTexture"]
+    self.button.normalTexture:SetAllPoints(self.button)
     local frame = CreateFrame("Frame", nil, self.button)
     frame:Show()
     frame:SetAllPoints(self.button)

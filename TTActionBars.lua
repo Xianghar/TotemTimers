@@ -51,6 +51,12 @@ function TTActionBars:new(numbuttons, parent, secondanchor, directionanchor, bar
 		b:ClearAllPoints()
 		b:SetWidth(36)
 		b:SetHeight(36)
+        -- the template's icon mask is sized for a 45 px action button (larger than this one); like the timer
+        -- buttons the icon is shown unmasked
+        if b.IconMask then
+            b.icon:RemoveMaskTexture(b.IconMask)
+            b.IconMask:Hide()
+        end
 
         if b.UpdateArrowShown then b:UpdateArrowShown() end
         local regions = {b:GetRegions()}
@@ -63,6 +69,7 @@ function TTActionBars:new(numbuttons, parent, secondanchor, directionanchor, bar
 
         --b:SetNormalTexture(nil)
         _G[b:GetName().."NormalTexture"]:SetTexture(nil)
+        _G[b:GetName().."NormalTexture"]:SetAllPoints(b)
         b.icon:Show()
 
 		b:SetAttribute("_childupdate-show", [[ if self:GetAttribute("alwaysshow") or self:GetAttribute("inactive") then return end
