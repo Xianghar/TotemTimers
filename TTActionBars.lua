@@ -91,10 +91,31 @@ function TTActionBars:new(numbuttons, parent, secondanchor, directionanchor, bar
                                     if b then
                                         self:SetBindingClick(true, b, self:GetName())
                                     end
+                                    -- fallback to _onleave (a leave event may come while the cursor still counts as
+                                    -- over the button: edges inclusive): the secure hover driver hides the button
+                                    -- 0.3 s after the cursor left the timer button and the menu; it only counts once
+                                    -- the cursor was inside, menus opened by the gamepad elsewhere stay
+                                    local p = self:GetParent()
+                                    self:RegisterAutoHide(0.3)
+                                    self:AddToAutoHide(p)
+                                    for i = 1, p:GetAttribute("ttmenubuttons") or 0 do
+                                        local mb = p:GetFrameRef("ttmenubutton" .. i)
+                                        if mb and not mb:GetAttribute("inactive") then self:AddToAutoHide(mb) end
+                                    end
                                     control:CallMethod("OnShow")]])
 
-        b:SetAttribute("_onhide", [[self:ClearBindings() self:GetParent():SetAttribute("open", false)]])
-        b:SetAttribute("_onleave", [[ if not self:GetParent():IsUnderMouse(true) then self:GetParent():ChildUpdate("show", false) end]])
+        b:SetAttribute("_onhide", [[self:UnregisterAutoHide() self:ClearBindings() self:GetParent():SetAttribute("open", false)]])
+        -- closes the menu unless the cursor is over the parent or one of its menu buttons; not IsUnderMouse(true):
+        -- that also counts other protected children (the range dots' aura containers reach past the button)
+        b:SetAttribute("_onleave", [[ local p = self:GetParent()
+                                      local over = p:IsUnderMouse()
+                                      if not over then
+                                          for i = 1, p:GetAttribute("ttmenubuttons") or 0 do
+                                              local mb = p:GetFrameRef("ttmenubutton" .. i)
+                                              if mb and mb:IsVisible() and mb:IsUnderMouse() then over = true break end
+                                          end
+                                      end
+                                      if not over then p:ChildUpdate("show", false) end ]])
         b:SetAttribute("_onenter", [[ self:GetParent():ChildUpdate("show", true) ]]) -- bugfix mists 5.5.4
         b.OnShow = function(self) end -- override if button should do additional stuff on show
         
@@ -208,8 +229,16 @@ function TTActionBars:new(numbuttons, parent, secondanchor, directionanchor, bar
                                               self:ChildUpdate("show", true)
                                           end ]])
 
+    -- only the parent and its menu buttons count (see the menu buttons' _onleave)
     parent:SetAttribute("_onleave", [[
-        if not self:IsUnderMouse(true) then
+        local over = self:IsUnderMouse()
+        if not over then
+            for i = 1, self:GetAttribute("ttmenubuttons") or 0 do
+                local mb = self:GetFrameRef("ttmenubutton" .. i)
+                if mb and mb:IsVisible() and mb:IsUnderMouse() then over = true break end
+            end
+        end
+        if not over then
             owner:ChildUpdate("show", false)
         end]])
 

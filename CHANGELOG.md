@@ -1,5 +1,8 @@
 # TotemTimers
 
+## 20.34
+- Attempt to fix stuck totem menus
+
 ## 20.33
 - Added shield expiration sound
 - Added sound and pulse animation at 5 Maelstrom stacks
