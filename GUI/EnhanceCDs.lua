@@ -594,6 +594,60 @@ TotemTimers.options.args.enhancecds.args.options.args.MaelstromIconAtCharacter =
     end,
 }
 
+-- sound on reaching 5 stacks: the Maelstrom warning (Warnings.Maelstrom, sound only), 5 stacks are detected from
+-- Lightning Bolt becoming instant and free (CombatCDs.lua)
+TotemTimers.options.args.enhancecds.args.options.args.MaelstromSound = {
+    order = 47,
+    type = "toggle",
+    name = L["Sound At 5 Stacks"],
+    desc = L["Maelstrom Sound Desc"],
+    set = function(info, val)
+        TotemTimers.ActiveProfile.Warnings.Maelstrom.enabled = val
+    end,
+    get = function(info)
+        return TotemTimers.ActiveProfile.Warnings.Maelstrom.enabled
+    end,
+}
+
+TotemTimers.options.args.enhancecds.args.options.args.MaelstromSoundFile = {
+    order = 48,
+    type = "select",
+    name = L["Sound"],
+    values = AceGUIWidgetLSMlists.sound,
+    dialogControl = "LSM30_Sound",
+    disabled = function()
+        return not TotemTimers.ActiveProfile.Warnings.Maelstrom.enabled
+    end,
+    set = function(info, val)
+        TotemTimers.ActiveProfile.Warnings.Maelstrom.sound = val
+    end,
+    get = function(info)
+        return TotemTimers.ActiveProfile.Warnings.Maelstrom.sound
+    end,
+}
+
+TotemTimers.options.args.enhancecds.args.options.args.MaelstromStopPulse = {
+    order = 49,
+    type = "toggle",
+    name = L["Stop Pulse Animation"],
+    desc = L["Maelstrom Stop Pulse Desc"],
+    set = function(info, val)
+        TotemTimers.ActiveProfile.MaelstromStopPulse = val
+    end,
+    get = function(info)
+        return TotemTimers.ActiveProfile.MaelstromStopPulse
+    end,
+}
+
+TotemTimers.options.args.enhancecds.args.options.args.MaelstromStopPulseDemo = {
+    order = 50,
+    type = "execute",
+    name = L["Demo"],
+    func = function()
+        if TotemTimers.PlayMaelstromPulse then TotemTimers.PlayMaelstromPulse() end
+    end,
+}
+
 local ACD = LibStub("AceConfigDialog-3.0")
 local frame, categoryID = ACD:AddToBlizOptions("TotemTimers", L["Combat Cooldowns"], "TotemTimers", "enhancecds")
 TotemTimers.HookGUIFrame(frame, categoryID)

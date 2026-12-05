@@ -147,6 +147,7 @@ L["Totem Destruction Message"] = "圖騰銷毀訊息"
 L["Totem Expiration Desc"] = "圖騰到期之後警告。"
 L["Totem Expiration Message"] = "圖騰到期訊息"
 L["Warnings"] = "警報"
+L["Shield expiration warnings"] = "盾到期警告"
 L["Weapon buff warnings"] = "武器增益警告"
 
 L["Cooldowns"] = "冷卻"

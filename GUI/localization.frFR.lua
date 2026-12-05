@@ -147,6 +147,7 @@ L["Totem Destruction Message"] = "Totem détruits."
 L["Totem Expiration Desc"] = "Avertit si un totem expire."
 L["Totem Expiration Message"] = "Totem expiration du message"
 L["Warnings"] = "Alerte"
+L["Shield expiration warnings"] = "Bouclier signal d'expiration"
 L["Weapon buff warnings"] = "Buff arme alerte"
 
 L["Cooldowns"] = "Recharges" -- Needs review

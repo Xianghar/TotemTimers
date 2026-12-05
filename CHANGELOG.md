@@ -1,5 +1,10 @@
 # TotemTimers
 
+## 20.33
+- Added shield expiration sound
+- Added sound and pulse animation at 5 Maelstrom stacks
+- Added game sounds to the sound selection
+
 ## 20.32
 - Fixed detecting current specialization
 - Some performance improvements

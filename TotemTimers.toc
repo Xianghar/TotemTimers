@@ -11,6 +11,7 @@
 
 
 embeds.xml
+Sounds.lua
 
 localization\localization.lua
 localization\localization.[TextLocale].lua [AllowLoadTextLocale deDE, esES, esMX, frFR, koKR, ptBR, ruRU, zhCN, zhTW]

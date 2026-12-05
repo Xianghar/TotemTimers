@@ -147,6 +147,7 @@ L["Totem Destruction Message"] = "토템 파괴 메시지"
 L["Totem Expiration Desc"] = "토템 만료시 경고합니다."
 L["Totem Expiration Message"] = "토템 만료 메시지"
 L["Warnings"] = "경고"
+L["Shield expiration warnings"] = "보호막 만료 경고"
 L["Weapon buff warnings"] = "무기 버프 경고"
 
 L["Cooldowns"] = "재사용 대기시간" -- Needs review

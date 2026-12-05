@@ -147,6 +147,7 @@ L["Totem Destruction Message"] = "Сообщения об уничтожении
 L["Totem Expiration Desc"] = "Сообщать после истечения тотема."
 L["Totem Expiration Message"] = "Сообщения об исчезании тотемов"
 L["Warnings"] = "Предупреждение"
+L["Shield expiration warnings"] = "Сообщения о спадении щита"
 L["Weapon buff warnings"] = "Сообщения об усилениях оружия"
 
 L["Cooldowns"] = "Кулдауны" -- Needs review

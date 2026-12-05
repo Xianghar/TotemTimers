@@ -248,8 +248,9 @@ function TotemTimers.CreateEnhanceCDs()
         end
     end
 
-    -- the warning and the glow of the Lightning Bolt/Chain Lightning buttons need the stack count in Lua, which can
-    -- be secret (the Gamepad UI's Lightning Bolt buttons show stacks and glow with AuraDisplays)
+    -- the glow of the Lightning Bolt/Chain Lightning buttons needs the stack count in Lua, which can be secret (the
+    -- Gamepad UI's Lightning Bolt buttons show stacks and glow with AuraDisplays); 5 stacks are detected from Lightning
+    -- Bolt's cost and cast time for the warning and the pulse (IsMaelstromAtMax)
 end
 
 table.insert(TotemTimers.Modules, TotemTimers.CreateEnhanceCDs)
@@ -365,6 +366,108 @@ cvarFrame:SetScript("OnEvent", function(_, _, name)
     end
 end)
 
+-- 5 Maelstrom stacks in Lua: the stack count can be secret, but Lightning Bolt's mana cost and cast time are read
+-- from the spell (not secret on Forever so far): each stack takes 20% off both, at 5 stacks it is instant and free.
+-- Both must be 0 (Clearcasting alone makes it only free). Secret or missing values mean unknown, nothing happens.
+-- On reaching 5 stacks (not on every check at 5): the Maelstrom warning (sound, Warnings.Maelstrom) and, with option
+-- MaelstromStopPulse, the stop pulse from the stack icon. Checked on UNIT_AURA of the player (payload never read)
+-- and SPELL_UPDATE_USABLE, again 0.1 s later (cost and cast time can change after the aura event), while the tracker
+-- is enabled.
+local function IsSecret(value)
+    return issecretvalue and issecretvalue(value) or false
+end
+
+local function IsMaelstromAtMax()
+    local spell = SpellNames[SpellIDs.LightningBolt]
+    if not spell then return nil end
+    local info = C_Spell.GetSpellInfo(spell)
+    local castTime = info and info.castTime
+    if type(castTime) ~= "number" or IsSecret(castTime) then return nil end
+    local cost = 0 -- no cost entry: free
+    local costs = C_Spell.GetSpellPowerCost(spell)
+    if IsSecret(costs) then return nil end
+    for _, costInfo in ipairs(costs or {}) do
+        if IsSecret(costInfo.name) then return nil end
+        if costInfo.name == "MANA" then
+            cost = costInfo.cost
+            if type(cost) ~= "number" or IsSecret(cost) then return nil end
+        end
+    end
+    return castTime <= 0 and cost <= 0
+end
+
+-- the stop pulse with the 5 stacks image (mw5), from the stack icon if shown, else from the tracker button or the
+-- Gamepad UI's Lightning Bolt button. The pulse frame is an action button (Animation.lua): for the 2:1 image it gets
+-- the image's shape, without the button's icon mask and slot art (set up once, the tracker's own animation)
+local MAELSTROM_PULSE_HEIGHT = 45
+
+local function SetupMaelstromPulse(animation)
+    if animation.mw5 then return end
+    animation.mw5 = true
+    local button = animation.button
+    button:SetSize(MAELSTROM_PULSE_HEIGHT * 2, MAELSTROM_PULSE_HEIGHT)
+    if button.IconMask then animation.icon:RemoveMaskTexture(button.IconMask) end
+    if button.SlotBackground then button.SlotBackground:Hide() end
+    if button.SlotArt then button.SlotArt:Hide() end
+    animation.icon:SetTexCoord(0, 1, 0, 1)
+    animation:SetTexture("Interface/AddOns/TotemTimers/textures/mw" .. MAELSTROM_MAX_STACKS)
+end
+
+function TotemTimers.PlayMaelstromPulse()
+    if not Maelstrom or not Maelstrom.animation then return end
+    local anchor
+    if MaelstromIcon:IsVisible() then
+        anchor = MaelstromIcon
+    elseif Maelstrom.button:IsVisible() and Maelstrom.button:GetEffectiveAlpha() > 0 then
+        anchor = Maelstrom.button
+    else
+        local GamePad = TotemTimers.GamePad
+        anchor = GamePad and GamePad.FindActionButton and GamePad.FindActionButton(SpellNames[SpellIDs.LightningBolt])
+    end
+    SetupMaelstromPulse(Maelstrom.animation)
+    Maelstrom.animation:Play(anchor)
+end
+
+local maelstromAtMax = nil
+local maelstromCheckPending = false
+local maelstromFrame = CreateFrame("Frame")
+
+local function CheckMaelstromStacks()
+    local atMax = IsMaelstromAtMax()
+    if atMax == nil then return end
+    if atMax and maelstromAtMax == false then
+        XiTimers.PlayWarning(Maelstrom, "Maelstrom")
+        if TotemTimers.ActiveProfile.MaelstromStopPulse then
+            TotemTimers.PlayMaelstromPulse()
+        end
+    end
+    maelstromAtMax = atMax
+end
+
+maelstromFrame:SetScript("OnEvent", function()
+    CheckMaelstromStacks()
+    if not maelstromCheckPending then
+        maelstromCheckPending = true
+        C_Timer.After(0.1, function()
+            maelstromCheckPending = false
+            if maelstromEnabled then CheckMaelstromStacks() end
+        end)
+    end
+end)
+
+-- (un)registers the checks with the tracker; the state is read without playing anything, so enabling the tracker (or
+-- a reload) at 5 stacks doesn't trigger
+local function UpdateMaelstromWatch()
+    if maelstromEnabled then
+        maelstromFrame:RegisterUnitEvent("UNIT_AURA", "player")
+        maelstromFrame:RegisterEvent("SPELL_UPDATE_USABLE")
+        maelstromAtMax = IsMaelstromAtMax()
+    else
+        maelstromFrame:UnregisterAllEvents()
+        maelstromAtMax = nil
+    end
+end
+
 -- the Gamepad UI buttons with Flame Shock show its duration while the Flame Shock timer is active
 -- (GamePad/GamePadActionButtons.lua, loaded later)
 local function UpdateGamePadButtons()
@@ -372,10 +475,6 @@ local function UpdateGamePadButtons()
     if GamePad and GamePad.UpdateActionButtons then
         GamePad.UpdateActionButtons()
     end
-end
-
-local function IsSecret(value)
-    return issecretvalue and issecretvalue(value) or false
 end
 
 -- Glow of a cooldown button: the game's proc glow of the spell (procGlow) and, for the spells in RESET_GLOW, a glow
@@ -590,6 +689,7 @@ function TotemTimers.ConfigEnhanceCDs()
     flameShockEnabled = false
     Maelstrom:Deactivate()
     maelstromEnabled = false
+    UpdateMaelstromWatch()
     TotemTimers.UpdateMaelstromIcon()
 
     if role == 0 or not TotemTimers.ActiveProfile.EnhanceCDs then
@@ -616,6 +716,7 @@ function TotemTimers.ConfigEnhanceCDs()
             Maelstrom:Activate()
         end
     end
+    UpdateMaelstromWatch()
     TotemTimers.UpdateMaelstromIcon()
     UpdateGamePadButtons()
 
@@ -811,6 +912,7 @@ function TotemTimers.DeactivateEnhanceCDs()
     flameShockEnabled = false
     Maelstrom:Deactivate()
     maelstromEnabled = false
+    UpdateMaelstromWatch()
     TotemTimers.UpdateMaelstromIcon()
     UpdateGamePadButtons()
 end

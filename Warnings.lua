@@ -12,7 +12,7 @@ function XiTimers.InitWarnings(newwarnings)
     Warnings = newwarnings
 end
 
-local noTextWarnings = { "Maelstrom" }
+local noTextWarnings = { Maelstrom = true }
 
 
 function XiTimers.PlayWarning(self, warning, spell, icon)

@@ -55,6 +55,11 @@ function TotemTimers.CreateShieldTracker()
         if not TotemTimers.ActiveProfile.ShieldTracker then
             self.button:Hide()
         end
+        TotemTimers.UpdateShieldSound()
+    end
+    shield.Deactivate = function(self)
+        XiTimers.Deactivate(self)
+        TotemTimers.UpdateShieldSound()
     end
     shield.button:SetAttribute("*type*", "spell")
     shield.button:SetAttribute("*unit*", "player")
@@ -89,6 +94,67 @@ function TotemTimers.SetShieldUpdate()
     ConfigShieldButtonUpdate(ShieldChargesOnly)
     TotemTimers.ShieldEvent(Timers[6].button, "UNIT_AURA", "player")
 end
+
+
+-- Shield warning (Warnings.Shield): the aura can be secret in combat, so the game itself plays the sound when
+-- Lightning or Water Shield is removed (expired, last charge used, replaced): C_UnitAuras.AddAuraSound with the
+-- trigger "Removed", one registration per spell ID of the shield ranks. Sound only, no text. Registered while the
+-- shield tracker is active (also with "Show warnings of disabled trackers"), the warning enabled and a sound selected;
+-- (re)registered out of combat only.
+local LSM = LibStub:GetLibrary("LibSharedMedia-3.0", true)
+local shieldSoundIDs = {}
+local shieldSoundPending = false
+local shieldSoundFrame = CreateFrame("Frame")
+
+function TotemTimers.UpdateShieldSound()
+    if not C_UnitAuras or not C_UnitAuras.AddAuraSound then return end
+    if InCombatLockdown() then
+        if not shieldSoundPending then
+            shieldSoundPending = true
+            shieldSoundFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+        end
+        return
+    end
+    shieldSoundPending = false
+    shieldSoundFrame:UnregisterEvent("PLAYER_REGEN_ENABLED")
+
+    if C_UnitAuras.RemoveAuraSound then
+        for _, id in ipairs(shieldSoundIDs) do
+            pcall(C_UnitAuras.RemoveAuraSound, id)
+        end
+    end
+    wipe(shieldSoundIDs)
+
+    local profile = TotemTimers.ActiveProfile
+    local warning = profile and profile.Warnings and profile.Warnings.Shield
+    -- LibSharedMedia's "None" is the number 1, not a sound file
+    if not (shield and shield.active and warning and warning.enabled and warning.sound and warning.sound ~= ""
+            and warning.sound ~= "None") then
+        return
+    end
+    local sound = LSM and LSM:Fetch("sound", warning.sound, true)
+    if not sound then return end
+
+    local trigger = Enum.UnitAuraSoundTrigger and Enum.UnitAuraSoundTrigger.Removed or 2
+    for _, spell in ipairs({ SpellIDs.LightningShield, SpellIDs.WaterShield }) do
+        for _, id in pairs(TotemTimers.ShieldAuraSpells[spell] or {}) do
+            local info = { unitToken = "player", spellID = id, outputChannel = "Master" }
+            if type(sound) == "number" then
+                info.soundFileID = sound
+            else
+                info.soundFileName = sound
+            end
+            local ok, soundID = pcall(C_UnitAuras.AddAuraSound, trigger, info)
+            if ok and soundID then
+                table.insert(shieldSoundIDs, soundID)
+            end
+        end
+    end
+end
+
+shieldSoundFrame:SetScript("OnEvent", function()
+    TotemTimers.UpdateShieldSound()
+end)
 
 
 -- UNIT_AURA is only sent by the addon itself to apply settings, the aura container tracks the auras

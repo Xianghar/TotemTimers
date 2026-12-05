@@ -132,6 +132,50 @@ TotemTimers.options.args.messages = {
                         },
                     },
                 },
+                -- sound only, played by the game when the shield is removed (C_UnitAuras.AddAuraSound, Shield.lua)
+                ShieldMsg = {
+                    order = 4,
+                    type = "group",
+                    name = L["Shield expiration warnings"],
+                    args = {
+                        desc = {
+                            order = 0,
+                            type = "description",
+                            name = L["Shield Sound Desc"],
+                        },
+                        enable = {
+                            order = 1,
+                            type = "toggle",
+                            name = L["Enable"],
+                            set = function(info, val)
+                                TotemTimers.ActiveProfile.Warnings.Shield.enabled = val
+                                TotemTimers.UpdateShieldSound()
+                            end,
+                            get = function(info) return TotemTimers.ActiveProfile.Warnings.Shield.enabled end,
+                        },
+                        sound = {
+                            order = 2,
+                            type = "select",
+                            name = L["Sound"],
+                            values = AceGUIWidgetLSMlists.sound,
+                            set = function(info, val)
+                                TotemTimers.ActiveProfile.Warnings.Shield.sound = val
+                                TotemTimers.UpdateShieldSound()
+                            end,
+                            get = function(info) return TotemTimers.ActiveProfile.Warnings.Shield.sound end,
+                            dialogControl = "LSM30_Sound",
+                        },
+                        nosound = {
+                            order = 3,
+                            type = "execute",
+                            name = L["No Sound"],
+                            func = function(info)
+                                TotemTimers.ActiveProfile.Warnings.Shield.sound = ""
+                                TotemTimers.UpdateShieldSound()
+                            end,
+                        },
+                    },
+                },
                 WeaponMsg = {
                     order = 6,
                     type = "group",

@@ -147,6 +147,7 @@ L["Totem Destruction Message"] = "Totem Destruction Message" -- Requires localiz
 L["Totem Expiration Desc"] = "Warning after a totem expires." -- Requires localization
 L["Totem Expiration Message"] = "Totem Expiration Message" -- Requires localization
 L["Warnings"] = "Warnings" -- Requires localization
+L["Shield expiration warnings"] = "Shield expiration warnings" -- Requires localization
 L["Weapon buff warnings"] = "Weapon buff warnings" -- Requires localization
 
 L["Cooldowns"] = "Cooldowns" -- Requires localization

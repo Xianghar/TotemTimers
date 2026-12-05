@@ -180,6 +180,7 @@ L["Totem Destruction Message"] = true
 L["Totem Expiration Desc"] = "Warning after a totem expires."
 L["Totem Expiration Message"] = true
 L["Warnings"] = true
+L["Shield expiration warnings"] = true
 L["Weapon buff warnings"] = true
 
 L["Cooldowns"] = true
@@ -218,6 +219,10 @@ L["Size"] = true
 L["MaelstromIconSizeDesc"] = "Size of the lightning bolt icon"
 L["Icon Above Character"] = true
 L["MaelstromIconAtCharacterDesc"] = "Shows the lightning bolt icon above your character, where the game shows proc effects, instead of above the bar. It then uses the game's Spell Alert Opacity setting"
+L["Sound At 5 Stacks"] = true
+L["Maelstrom Sound Desc"] = "Plays a sound when Maelstrom Weapon reaches 5 stacks (detected by Lightning Bolt becoming instant and free)"
+L["Maelstrom Stop Pulse Desc"] = "The lightning bolt icon gives a big visible pulse when Maelstrom Weapon reaches 5 stacks (detected by Lightning Bolt becoming instant and free)"
+L["Shield Sound Desc"] = "Plays a sound when Lightning Shield or Water Shield is removed: expired, last charge used or replaced by another shield. Sound only, no text message."
 
 L["Arena"] = true
 L["Battleground"] = true

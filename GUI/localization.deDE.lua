@@ -160,6 +160,7 @@ L["Totem Destruction Message"] = "Totem zerstört."
 L["Totem Expiration Desc"] = "Warnt, wenn ein Totem abläuft."
 L["Totem Expiration Message"] = "Bei Totemablauf"
 L["Warnings"] = "Warnungen"
+L["Shield expiration warnings"] = "Schildauslauf"
 L["Weapon buff warnings"] = "Waffenbuffauslauf"
 
 L["Cooldowns"] = "Abklingzeiten"

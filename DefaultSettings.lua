@@ -324,6 +324,8 @@ TotemTimers.DefaultProfile = {
         MaelstromIconSize = 1,
         -- the stack icon above the character (where the game shows proc graphics) instead of above the bar
         MaelstromIconAtCharacter = true,
+        -- stop pulse from the stack icon on reaching 5 stacks (detected from Lightning Bolt, CombatCDs.lua)
+        MaelstromStopPulse = true,
         EnhanceCDsOneRow = false,
 
 
@@ -734,6 +736,7 @@ end
     "FlameShockDurationOnTop", "EnhanceCDsFlameShockDuration", "EnhanceCDsFlameShockDuration_Specialization",
     "FlameShockDurationSize", "FlameShockDurationGamePadOnly",
     "EnhanceCDsMaelstrom", "MaelstromSize", "MaelstromLayout", "MaelstromIconSize", "MaelstromIconAtCharacter",
+    "MaelstromStopPulse",
     "LongCooldownSpells", "LongCooldownsStopPulse",
 }
 
