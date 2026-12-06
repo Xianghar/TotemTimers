@@ -4,10 +4,10 @@ local _, TotemTimers = ...
 
 local SpellIDs = TotemTimers.SpellIDs
 local SpellNames = TotemTimers.SpellNames
-local Version = 12.0
+local Version = 12.1
 
 TotemTimers.DefaultGlobalSettings = {
-	Version = 12.0,
+	Version = Version,
     Profiles = {},
     Sink = {
         sink20OutputSink="Default",
@@ -533,6 +533,59 @@ local SettingsConverters = {
                 if pos[1] and (pos[2] == nil or pos[2] == "UIParent") then
                     profile.FramePositions[name] = { pos[1], "UIParent", pos[3] or pos[1], (pos[4] or 0) / scale,
                                                      (pos[5] or 0) / scale }
+                end
+            end
+        end
+        TotemTimers_GlobalSettings.Version = 12.0
+    end,
+    -- up to 20.31 the specialization was always 2 on WoW Forever, since 20.32 it is the talent tree with the most
+    -- points: what was set for spec 2 is carried over to specs 1 and 3, but only where nothing was set for them yet
+    [12.0] = function()
+        local instances = {"none", "party", "raid", "pvp", "arena", "scenario"}
+        local function IsUntouched(specProfiles)
+            if type(specProfiles) ~= "table" then return true end
+            for key, name in pairs(specProfiles) do
+                if name ~= "default" then return false end
+            end
+            return true
+        end
+        -- profile assignments per player: only if specs 1 and 3 are both still all "default"
+        for _, playerProfiles in pairs(TotemTimers_GlobalSettings.Profiles or {}) do
+            local spec2 = playerProfiles[2]
+            if type(spec2) == "table" and not IsUntouched(spec2)
+                    and IsUntouched(playerProfiles[1]) and IsUntouched(playerProfiles[3]) then
+                for _, spec in ipairs({1, 3}) do
+                    local specProfiles = {}
+                    for _, instance in ipairs(instances) do
+                        specProfiles[instance] = spec2[instance] or "default"
+                    end
+                    playerProfiles[spec] = specProfiles
+                end
+            end
+        end
+        -- multicast exclusions (keys spec .. multicast spell .. element): only if the profile has no key of spec 1
+        -- or 3 yet (also no false, a slot included again)
+        for _, profile in pairs(TotemTimers_Profiles) do
+            local disabled = profile.DisabledMultiSpells
+            if type(disabled) == "table" then
+                local otherSet = false
+                for key in pairs(disabled) do
+                    local spec = tostring(key):sub(1, 1)
+                    if spec == "1" or spec == "3" then
+                        otherSet = true
+                        break
+                    end
+                end
+                if not otherSet then
+                    local copies = {}
+                    for key, value in pairs(disabled) do
+                        local rest = tostring(key):match("^2(.+)$")
+                        if rest then
+                            copies["1" .. rest] = value
+                            copies["3" .. rest] = value
+                        end
+                    end
+                    for key, value in pairs(copies) do disabled[key] = value end
                 end
             end
         end

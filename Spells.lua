@@ -171,31 +171,32 @@ TotemTimers.Specialization = 2
 
 -- specialization = the talent tree with the most points spent (C_SpecializationInfo.GetSpecialization doesn't work
 -- on Forever). The trees are the node groups of the class talent tree, in the order the talent frame shows them
--- (Camelot ClassTalentsFrameMixin:RefreshTreeHeaders). Without spent points or talent data: 2 (Enhancement).
+-- (Camelot ClassTalentsFrameMixin:RefreshTreeHeaders). Without talent data (not loaded yet, e.g. at login) or spent
+-- points (e.g. talents reset) the specialization stays as it was (2, Enhancement, at first), so it doesn't flip
+-- between 2 and the real one, which would switch the profile and the multicast exclusions back and forth.
 function TotemTimers.GetSpecialization()
-    local spec, maxSpent = 2, 0
     local configID = C_ClassTalents and C_ClassTalents.GetActiveConfigID()
     local configInfo = configID and C_Traits.GetConfigInfo(configID)
     local treeID = configInfo and configInfo.treeIDs and configInfo.treeIDs[1]
-    if treeID then
-        local displayInfos = C_Traits.GetGroupDisplayInfoByTreeID(treeID) or {}
-        local groupIDs = {}
-        for i, displayInfo in ipairs(displayInfos) do
-            groupIDs[i] = displayInfo.groupID
-        end
-        local spentByGroup = {}
-        for _, groupInfo in ipairs(C_Traits.GetGroupCurrencyInfo(configID, groupIDs) or {}) do
-            local currencyInfo = groupInfo.currencyInfos and groupInfo.currencyInfos[1]
-            spentByGroup[groupInfo.traitNodeGroupID] = currencyInfo and currencyInfo.spent or 0
-        end
-        for i, groupID in ipairs(groupIDs) do
-            local spent = spentByGroup[groupID] or 0
-            if spent > maxSpent then
-                spec, maxSpent = i, spent
-            end
+    if not treeID then return end
+    local groupIDs = {}
+    for i, displayInfo in ipairs(C_Traits.GetGroupDisplayInfoByTreeID(treeID) or {}) do
+        groupIDs[i] = displayInfo.groupID
+    end
+    if #groupIDs == 0 then return end
+    local spentByGroup = {}
+    for _, groupInfo in ipairs(C_Traits.GetGroupCurrencyInfo(configID, groupIDs) or {}) do
+        local currencyInfo = groupInfo.currencyInfos and groupInfo.currencyInfos[1]
+        spentByGroup[groupInfo.traitNodeGroupID] = currencyInfo and currencyInfo.spent or 0
+    end
+    local spec, maxSpent = nil, 0
+    for i, groupID in ipairs(groupIDs) do
+        local spent = spentByGroup[groupID] or 0
+        if spent > maxSpent then
+            spec, maxSpent = i, spent
         end
     end
-    TotemTimers.Specialization = spec
+    if spec then TotemTimers.Specialization = spec end
 end
 
 
