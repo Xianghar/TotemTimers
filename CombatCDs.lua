@@ -51,6 +51,27 @@ local Maelstrom, MaelstromIcon --, MaelstromButton
 local MAELSTROM_MAX_STACKS = 5
 TotemTimers.MaelstromMaxStacks = MAELSTROM_MAX_STACKS -- also the glow of the Gamepad UI's Lightning Bolt buttons
 
+-- the buttons of the spells made free by Clearcasting glow while the Clearcasting buff of Elemental Focus is up
+-- (TotemTimers.ClearcastingAuraSpells). The aura can be secret, so the game decides: an AuraDisplay in glow mode per
+-- cooldown button, minApplications 0 (Clearcasting has no stacks, the glow shows while the aura is up), enabled for
+-- these spells (SetCooldownSpell). Also the Gamepad UI buttons of these spells (GamePad/GamePadActionButtons.lua).
+local CLEARCASTING_SLOT = "clearcasting"
+local CLEARCASTING_SPELLS = {
+    [SpellIDs.FlameShock] = true,
+    [SpellIDs.EarthShock] = true,
+    [SpellIDs.FrostShock] = true,
+    [SpellIDs.ChainLightning] = true,
+    [SpellIDs.FireNova] = true,
+    [SpellIDs.LightningBolt] = true,
+}
+TotemTimers.ClearcastingSpells = CLEARCASTING_SPELLS
+
+-- Lightning Bolt only without the Maelstrom talent (with it, it glows at 5 Maelstrom stacks)
+function TotemTimers.IsClearcastingSpell(spellID)
+    if not spellID or not CLEARCASTING_SPELLS[spellID] then return false end
+    return spellID ~= SpellIDs.LightningBolt or not TotemTimers.AvailableTalents.Maelstrom
+end
+
 -- a spell dragged (shift + drag from another cooldown button, or from the spell book) onto a cooldown button swaps
 -- the two buttons (secure _onreceivedrag: kind "spell", the cursor info's spell ID is the fourth value)
 local function ChangeCDOrder(self, _, _, spell)
@@ -99,6 +120,22 @@ function TotemTimers.CreateEnhanceCDs()
                 handler(self.button, "PLAYER_TOTEM_UPDATE", FIRE_TOTEM_SLOT)
             end
             self:UpdateGCD()
+        end
+
+        local ccSpells = {}
+        for _, id in pairs(TotemTimers.ClearcastingAuraSpells or {}) do
+            ccSpells[id] = true
+        end
+        if next(ccSpells) then
+            local display = TotemTimers.AuraDisplay:new(cd.button, "player", {
+                glow = { region = cd.button, minApplications = 0 },
+            })
+            if display then
+                -- above the cooldown swipe
+                display:AddSlot(CLEARCASTING_SLOT, ccSpells, 3)
+                display:SetSlotEnabled(CLEARCASTING_SLOT, false)
+                cd.clearcastingDisplay = display
+            end
         end
     end
 
@@ -644,13 +681,11 @@ local function SetCooldownSpell(cd, spell)
     if cd.HideOverlayGlow then cd:HideOverlayGlow() end
     button.cdspell = spell
     UpdateStopPulse(cd)
+    if cd.clearcastingDisplay then
+        cd.clearcastingDisplay:SetSlotEnabled(CLEARCASTING_SLOT, TotemTimers.IsClearcastingSpell(spell))
+    end
     if not spell then return end
 
-    -- Way of Earth changes Earth Shock
-    if spell == SpellIDs.EarthShock and SpellIDs.WayOfEarth and SpellIDs.EarthShockTank
-            and AvailableSpells[SpellIDs.WayOfEarth] then
-        button.cdspell = SpellIDs.EarthShockTank
-    end
     local isFireTotem = spell == SpellIDs.Searing or spell == SpellIDs.Magma
 
     button.icons[1]:SetTexture(SpellTextures[spell])

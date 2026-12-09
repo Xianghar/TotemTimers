@@ -63,14 +63,11 @@ TotemTimers.SpellIDs = {
     WaterShield = 408510,
     EarthShield = 408514,
     DualWield = 674,
-    LavaBurst = 408490,
     SpiritAlpha = 408696,
     ShamanisticRage = 425336,
     AncestralGuidance = 409324,
-    WayOfEarth = 408531,
     Maelstrom = 408498,
     HealingRain = 415236,
-    EarthShockTank = 408681,
     Riptide = 408521,
     FeralSpirit = 440580,
 
@@ -349,6 +346,9 @@ TotemTimers.TalentSpells = {
 -- Maelstrom tracker
 TotemTimers.MaelstromAuraSpells = { 408505 }
 
+-- aura spell IDs of the Clearcasting buff of the talent Elemental Focus (16164), the shock buttons glow while it is up
+TotemTimers.ClearcastingAuraSpells = { 16246 }
+
 -- aura spell IDs of all ranks of the totem buffs, by the buff of TotemData (rank 1), used by the aura containers
 -- of the range dots
 TotemTimers.TotemBuffAuraSpells = {
@@ -433,6 +433,5 @@ TotemTimers.LongCooldownSpells = {
 TotemTimers.MaelstromSpells = {
     SpellIDs.LightningBolt,
     SpellIDs.ChainLightning,
-    SpellIDs.LavaBurst,
     SpellIDs.LesserHealingWave,
 }

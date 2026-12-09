@@ -1,5 +1,8 @@
 # TotemTimers
 
+## 20.35
+- Added glow for Clearcasting
+
 ## 20.34
 - Attempt to fix stuck totem menus
 

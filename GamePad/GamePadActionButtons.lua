@@ -28,7 +28,14 @@ local SpellIDs = TotemTimers.SpellIDs
 --   two AuraDisplays on the player's Maelstrom Weapon buff, one shows the stacks (like the shield
 --   charges), the other the action bar's proc glow around the button from TotemTimers.MaelstromMaxStacks stacks on
 --   (AuraDisplay glow mode, the game decides when to glow, the stacks are never read in Lua).
+-- - Spells made free by Clearcasting (TotemTimers.ClearcastingSpells, CombatCDs.lua: shocks, Chain Lightning, Fire
+--   Nova, Lightning Bolt without the Maelstrom talent; with option GamePadTimers): the action bar's proc glow while
+--   the Clearcasting buff of Elemental Focus is up (TotemTimers.ClearcastingAuraSpells; AuraDisplay glow mode with minApplications 0, the
+--   buff has no stacks), like the combat cooldowns' shock buttons.
 local SHIELD_SLOT = "shield"
+local CLEARCASTING_SLOT = "clearcasting"
+-- Clearcasting glow displays by Gamepad UI button and shape (round: true/false)
+local clearcastingDisplays = {}
 local MAELSTROM_SLOT = "maelstrom"
 -- Maelstrom displays by Gamepad UI button and shape (round: true/false), { count = AuraDisplay, glow = AuraDisplay }
 local maelstromDisplays = {}
@@ -145,6 +152,44 @@ local function UpdateMaelstromButton(button, name)
         for _, display in pairs(displays) do
             display:SetSlotEnabled(MAELSTROM_SLOT, enabled)
         end
+    end
+end
+
+-- the glow's shape is fixed when the slot buttons are built, so each shape has its own display
+local function CreateClearcastingDisplay(button, round)
+    local spells = {}
+    for _, id in pairs(TotemTimers.ClearcastingAuraSpells or {}) do
+        spells[id] = true
+    end
+    local display = TotemTimers.AuraDisplay:new(button, "player", {
+        glow = { region = button, minApplications = 0, round = round },
+    })
+    if display then
+        display:AddSlot(CLEARCASTING_SLOT, spells, math.max(GetOverlayLevel(button) - button:GetFrameLevel(), 2))
+    end
+    return display
+end
+
+local function UpdateClearcastingButton(button, name)
+    local show = false
+    if name and TotemTimers.ClearcastingAuraSpells and TotemTimers.ClearcastingSpells then
+        for spellID in pairs(TotemTimers.ClearcastingSpells) do
+            if IsSpellName(name, spellID) and TotemTimers.IsClearcastingSpell(spellID) then
+                show = true
+                break
+            end
+        end
+    end
+    local round = not (button.SquareMask and button.SquareMask:IsShown())
+    local byShape = clearcastingDisplays[button]
+    if show and not (byShape and byShape[round]) then
+        byShape = byShape or {}
+        byShape[round] = CreateClearcastingDisplay(button, round)
+        clearcastingDisplays[button] = byShape
+    end
+    if not byShape then return end
+    for shape, display in pairs(byShape) do
+        display:SetSlotEnabled(CLEARCASTING_SLOT, show and shape == round)
     end
 end
 
@@ -408,6 +453,7 @@ local function UpdateActionButton(button)
     UpdateShieldButton(button, timerName)
     UpdateWeaponButton(button, timerName)
     UpdateResetGlowButton(button, timerName)
+    UpdateClearcastingButton(button, timerName)
     UpdateFlameShockButton(button, name)
     UpdateMaelstromButton(button, name)
 end
