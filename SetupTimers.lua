@@ -317,7 +317,7 @@ end
 
             XiTimers.Activate(self)
 
-            TotemTimers.TotemEvent(self.button, "PLAYER_TOTEM_UPDATE", self.nr)
+            TotemTimers.RefreshTotemTimer(self.button)
             TotemTimers.TotemEvent(self.button, "SPELL_UPDATE_COOLDOWN", self.nr)
 
             if activeProfile.CheckRaidRange then
@@ -452,8 +452,24 @@ local TotemicRecall = TotemTimers.SpellIDs.TotemicRecall
 -- a totem cast is only accepted as the source of a following PLAYER_TOTEM_UPDATE for this long
 local PENDING_TOTEM_TIMEOUT = 1
 
--- GetTotemInfo returns secret values in combat, so there the active totem is taken from the
--- player's last totem cast (UNIT_SPELLCAST_SUCCEEDED spell IDs of the player are not secret)
+-- PLAYER_TOTEM_UPDATE is evaluated this long after the event (several events in that time once): a cast can fire more
+-- than one update (the replaced totem leaving, the new one arriving) and its UNIT_SPELLCAST_SUCCEEDED can come after
+-- the update (a cast arriving later than that within PENDING_TOTEM_TIMEOUT of an update evaluates it again)
+local TOTEM_UPDATE_DELAY = 0.15
+
+local function ScheduleTotemUpdate(button)
+    if button.totemUpdateScheduled then return end
+    button.totemUpdateScheduled = true
+    C_Timer.After(TOTEM_UPDATE_DELAY, function()
+        button.totemUpdateScheduled = nil
+        if button.timer.active then TotemTimers.RefreshTotemTimer(button) end
+    end)
+end
+
+-- GetTotemInfo returns secret values in combat. Whether a totem is placed is read from GetTotemDuration, which
+-- returns nil for an empty slot (never secret, also in combat). Which totem it is comes from the player's last totem
+-- cast (UNIT_SPELLCAST_SUCCEEDED spell IDs of the player are not secret), else the running timer's totem, else the
+-- totem assigned to the button.
 local function GetActiveTotem(timer, slot)
     local _, totemName, _, _, icon, _, spellID = GetTotemInfo(slot)
     local pending = timer.pendingTotem
@@ -473,11 +489,22 @@ local function GetActiveTotem(timer, slot)
         return true, totem, icon
     end
 
-    if pending and GetTime() - timer.pendingTotemTime <= PENDING_TOTEM_TIMEOUT then
-        return true, pending, icon
+    if not GetTotemDuration(slot) then
+        return false
     end
-    -- no own cast preceded the update: the totem was destroyed or recalled
-    return false
+    if pending and GetTime() - timer.pendingTotemTime <= PENDING_TOTEM_TIMEOUT then
+        return true, pending
+    end
+    if timer.timers[1] and timer.activeTotem then
+        return true, timer.activeTotem
+    end
+    local assigned = timer.button:GetAttribute("*spell1")
+    local totem = assigned and TotemTimers.GetBaseSpellID(assigned)
+    if totem and TotemData[totem] and TotemData[totem].element == slot then
+        return true, totem
+    end
+    -- the icon is secret here; the button keeps its icon
+    return true
 end
 
 local function StartTotem(button, totem, icon)
@@ -489,7 +516,7 @@ local function StartTotem(button, totem, icon)
     timer:Start(1, duration)
     timer.activeTotem = totem
 
-    local texture = totem and SpellTextures[totem] or icon
+    local texture = totem and SpellTextures[totem] or icon or button.icons[1]:GetTexture()
     button.icons[1]:SetTexture(texture)
     timer.warningMsgs[1] = "TotemWarning"
     timer.expirationMsgs[1] = "TotemExpiration"
@@ -508,19 +535,28 @@ local function StartTotem(button, totem, icon)
     return true
 end
 
+-- starts or stops the totem timer of the button by the totem in its slot
+function TotemTimers.RefreshTotemTimer(button)
+    local timer = button.timer
+    local active, totem, icon = GetActiveTotem(timer, button.element)
+    if not active or not StartTotem(button, totem, icon) then
+        if timer.timers[1] then
+            -- totems removed by a zone change (before PLAYER_ENTERING_WORLD stops them) give no warning
+            timer.stopQuiet = TotemTimers.IsZoning()
+            timer:Stop(1)
+        end
+        timer.activeTotem = nil
+    end
+    -- the Searing/Magma buttons of the combat cooldowns show the fire totem timer
+    if TotemTimers.TotemTimerUpdated then TotemTimers.TotemTimerUpdated(button.element) end
+end
+
 function TotemTimers:TotemEvent(event, arg1, arg2, arg3, ...)
     local settings = TotemTimers.ActiveProfile
     if event == "PLAYER_TOTEM_UPDATE" then
         if self.element == arg1 then
-            local active, totem, icon = GetActiveTotem(self.timer, arg1)
-            if not active or not StartTotem(self, totem, icon) then
-                if self.timer.timers[1] then
-                    -- totems removed by a zone change (before PLAYER_ENTERING_WORLD stops them) give no warning
-                    self.timer.stopQuiet = TotemTimers.IsZoning()
-                    self.timer:Stop(1)
-                end
-                self.timer.activeTotem = nil
-            end
+            self.timer.lastTotemUpdate = GetTime()
+            ScheduleTotemUpdate(self)
         end
     elseif event == "PLAYER_REGEN_ENABLED" then
         -- totem data is readable again, correct anything the in-combat cast tracking got wrong
@@ -542,6 +578,10 @@ function TotemTimers:TotemEvent(event, arg1, arg2, arg3, ...)
         if TotemData[totem] and TotemData[totem].element == self.element then
             self.timer.pendingTotem = totem
             self.timer.pendingTotemTime = GetTime()
+            -- the update came first and was already evaluated (without knowing the totem)
+            if self.timer.lastTotemUpdate and GetTime() - self.timer.lastTotemUpdate <= PENDING_TOTEM_TIMEOUT then
+                ScheduleTotemUpdate(self)
+            end
         end
     elseif event == "SPELL_UPDATE_COOLDOWN" then
         -- cooldowns of the element's totems (TotemCooldowns) as additional timer bars (timers 2 and up). The
@@ -569,6 +609,8 @@ function TotemTimers:TotemEvent(event, arg1, arg2, arg3, ...)
         end
     elseif (event == "UNIT_SPELLCAST_SUCCEEDED" and arg3 == TotemicRecall)
             or event == "PLAYER_ENTERING_WORLD" then
+        -- the following PLAYER_TOTEM_UPDATE doesn't belong to the last cast
+        self.timer.pendingTotem = nil
         self.timer.stopQuiet = true
         self.timer:Stop(1)
         --self.rangeCount:SetText("")

@@ -626,23 +626,36 @@ end
 
 -- Searing and Magma Totem have no cooldown: their buttons show the remaining time of the totem while it is the
 -- active fire totem. The totem data can be secret, so the time is taken from the fire totem timer (its totem,
--- activeTotem, is also known in combat, see SetupTimers.lua TotemEvent), after it has handled the event; without an
--- active fire totem timer the buttons show nothing.
+-- activeTotem, is also known in combat, see SetupTimers.lua TotemEvent), after it has handled PLAYER_TOTEM_UPDATE
+-- (TotemTimers.TotemTimerUpdated, the totem timers evaluate the event a moment later); without an active fire totem
+-- timer the buttons show nothing.
+local function UpdateFireTotemButton(self)
+    local timer = self.timer
+    if not timer.active then return end
+    local fire = GetFireTotemTimer()
+    local durObj = fire and fire.active and fire.timers[1]
+    local totem = fire and fire.activeTotem
+    if durObj and totem and self.cdspell
+            and TotemTimers.GetBaseSpellID(totem) == TotemTimers.GetBaseSpellID(self.cdspell) then
+        if timer.timers[1] ~= durObj then timer:Start(1, durObj) end
+    elseif timer.timers[1] then
+        timer:Stop(1)
+    end
+end
+
+-- called on activation (cd.Activate), a frame later so a fire totem timer activated in the same setup is included
 local function FireTotemEvent(self, event, slot)
     if event ~= "PLAYER_TOTEM_UPDATE" or slot ~= FIRE_TOTEM_SLOT then return end
-    C_Timer.After(0, function()
-        local timer = self.timer
-        if not timer.active then return end
-        local fire = GetFireTotemTimer()
-        local durObj = fire and fire.active and fire.timers[1]
-        local totem = fire and fire.activeTotem
-        if durObj and totem and self.cdspell
-                and TotemTimers.GetBaseSpellID(totem) == TotemTimers.GetBaseSpellID(self.cdspell) then
-            if timer.timers[1] ~= durObj then timer:Start(1, durObj) end
-        elseif timer.timers[1] then
-            timer:Stop(1)
+    C_Timer.After(0, function() UpdateFireTotemButton(self) end)
+end
+
+function TotemTimers.TotemTimerUpdated(element)
+    if element ~= FIRE_TOTEM_SLOT then return end
+    for _, cd in ipairs(cds) do
+        if cd.button:GetScript("OnEvent") == FireTotemEvent then
+            UpdateFireTotemButton(cd.button)
         end
-    end)
+    end
 end
 
 -- spells cast by the right and middle button of the shock buttons
@@ -703,7 +716,8 @@ local function SetCooldownSpell(cd, spell)
     cd.prohibitCooldown = false
     cd.playerEvents = {}
     if isFireTotem then
-        cd.events = { "PLAYER_TOTEM_UPDATE" }
+        -- updated by the fire totem timer (TotemTimers.TotemTimerUpdated)
+        cd.events = {}
         button:SetScript("OnEvent", FireTotemEvent)
         cd.OnEarlyStop = nil
     else
