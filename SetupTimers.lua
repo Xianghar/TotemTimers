@@ -25,6 +25,24 @@ local AvailableTalents = TotemTimers.AvailableTalents
 
 local Cooldowns = TotemTimers.TotemCooldowns
 
+-- totems summoned by items (TotemData: TotemTimers.ItemTotems), by the item's spell
+local ItemTotems = TotemTimers.ItemTotems or {}
+
+-- data of a totem (TotemData or ItemTotems), nil if it is neither
+local function GetTotemData(totem)
+    return totem and (TotemData[totem] or ItemTotems[totem])
+end
+TotemTimers.GetTotemData = GetTotemData
+
+-- icon of a totem: the item's icon for item totems, else the spell's
+local function GetTotemTexture(totem)
+    local item = totem and ItemTotems[totem]
+    if item then
+        return (item.item and C_Item.GetItemIconByID(item.item)) or (C_Spell.GetSpellTexture(totem))
+    end
+    return totem and SpellTextures[totem]
+end
+
 -- Range dots: the buff of the active totem can be secret, so aura containers in dot mode (see AuraDisplay.lua)
 -- show a dot while a party member has it; while the player has it the icon is tinted green or a green dot is
 -- shown (option PlayerRangeStyle). The addon never reads the buff. Each display has one slot per totem of the
@@ -56,15 +74,17 @@ function TotemTimers.AddRangeDots(timer, parent, dots, isShown, playerMask)
         end
         local display = dots[key] and TotemTimers.AuraDisplay:new(parent, unit, options)
         if display then
-            for totem, data in pairs(TotemData) do
-                if data.element == timer.nr and data.buff then
-                    local spellIDs = {}
-                    for _, id in ipairs(TotemTimers.TotemBuffAuraSpells[data.buff] or { data.buff }) do
-                        spellIDs[id] = true
+            for _, totems in ipairs({ TotemData, ItemTotems }) do
+                for totem, data in pairs(totems) do
+                    if data.element == timer.nr and data.buff then
+                        local spellIDs = {}
+                        for _, id in ipairs(TotemTimers.TotemBuffAuraSpells[data.buff] or { data.buff }) do
+                            spellIDs[id] = true
+                        end
+                        local key = tostring(totem)
+                        display:AddSlot(key, spellIDs, 11, "HELPFUL")
+                        display:SetSlotEnabled(key, false)
                     end
-                    local key = tostring(totem)
-                    display:AddSlot(key, spellIDs, 11, "HELPFUL")
-                    display:SetSlotEnabled(key, false)
                 end
             end
             if key == "player" then
@@ -89,7 +109,8 @@ UpdateRangeDots = function(timer)
     local profile = TotemTimers.ActiveProfile
     if not timer.rangeDotSets or not profile then return end
     local totem = timer.timers[1] and timer.activeTotem
-    local activeKey = profile and totem and TotemData[totem] and TotemData[totem].buff and tostring(totem)
+    local data = GetTotemData(totem)
+    local activeKey = profile and data and data.buff and tostring(totem)
     local playerDot = profile and profile.PlayerRangeStyle == "dot"
     for _, set in ipairs(timer.rangeDotSets) do
         local setShown = activeKey and (not set.isShown or set.isShown())
@@ -479,6 +500,14 @@ local function GetActiveTotem(timer, slot)
         if not totemName or totemName == "" then
             return false
         end
+        -- item totems by ID (their spell can have the name of a shaman totem), also from the own cast in case the
+        -- spell ID isn't returned
+        if spellID and ItemTotems[spellID] then
+            return true, spellID
+        end
+        if pending and ItemTotems[pending] and GetTime() - timer.pendingTotemTime <= PENDING_TOTEM_TIMEOUT then
+            return true, pending
+        end
         local totem = spellID and TotemTimers.GetBaseSpellID(spellID)
         if not totem or not TotemData[totem] then
             totem = TextureToSpellID[icon]
@@ -516,15 +545,15 @@ local function StartTotem(button, totem, icon)
     timer:Start(1, duration)
     timer.activeTotem = totem
 
-    local texture = totem and SpellTextures[totem] or icon or button.icons[1]:GetTexture()
+    local texture = GetTotemTexture(totem) or icon or button.icons[1]:GetTexture()
     button.icons[1]:SetTexture(texture)
     timer.warningMsgs[1] = "TotemWarning"
     timer.expirationMsgs[1] = "TotemExpiration"
     timer.earlyExpirationMsgs[1] = "TotemDestroyed"
     timer.warningIcons[1] = texture
-    timer.warningSpells[1] = totem and SpellNames[totem]
+    timer.warningSpells[1] = totem and (SpellNames[totem] or C_Spell.GetSpellName(totem))
 
-    local data = totem and TotemData[totem]
+    local data = GetTotemData(totem)
     UpdateRangeDots(timer)
     if timer.procFlash and data and data.flashCurve then
         timer:StartBarTimer(duration, data.flashCurve)
@@ -574,8 +603,10 @@ function TotemTimers:TotemEvent(event, arg1, arg2, arg3, ...)
             self.timer.activeTotem = nil
         end
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" and arg3 ~= TotemicRecall then
-        local totem = TotemTimers.GetBaseSpellID(arg3)
-        if TotemData[totem] and TotemData[totem].element == self.element then
+        -- item totems by ID: their spell can have the name of a shaman totem (GetBaseSpellID goes by name)
+        local totem = ItemTotems[arg3] and arg3 or TotemTimers.GetBaseSpellID(arg3)
+        local data = GetTotemData(totem)
+        if data and data.element == self.element then
             self.timer.pendingTotem = totem
             self.timer.pendingTotemTime = GetTime()
             -- the update came first and was already evaluated (without knowing the totem)
@@ -614,9 +645,6 @@ function TotemTimers:TotemEvent(event, arg1, arg2, arg3, ...)
         self.timer.stopQuiet = true
         self.timer:Stop(1)
         --self.rangeCount:SetText("")
-    --[[elseif event == "UNIT_SPELLCAST_SUCCEEDED" and self.timer.nr == 3 and arg3 == 24854 then
-        --SpellIDs.EnamoredWaterSpirit
-        self.timer:Start(1, 24, 24)]]
     elseif event == "GROUP_ROSTER_UPDATE" then
         TotemTimers.UpdateParty()
     end

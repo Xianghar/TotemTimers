@@ -80,7 +80,6 @@ TotemTimers.SpellIDs = {
     CallOfSpirits = 66844,
 
 
-    --EnamoredWaterSpirit = 24854 -- Water Totem trinket
     --[[ WaterShield = 52127,
     EarthShield = 974,
     TotemicRecall = 36936,
@@ -241,6 +240,14 @@ TotemData = {
     },
 }
 
+-- totems summoned by items, by the spell the item casts: like TotemData (element, buff, ...) plus the item, whose icon
+-- the timer shows. Not in TotemData, so they get no menu button and no options. The item spells can have the name of
+-- a shaman totem (24854 is "Mana Spring Totem"), so they are recognized by ID, never by name.
+TotemTimers.ItemTotems = {
+    -- Enamored Water Spirit: Ancient Mana Spring Totem, buff "Mana Spring" 24853
+    [24854] = { element = WATER_TOTEM_SLOT, buff = 24853, item = 20503 },
+}
+
 local TotemCount = {}
 for k,v in pairs(TotemData) do
     TotemCount[v.element] = (TotemCount[v.element] or 0) + 1
@@ -358,6 +365,7 @@ TotemTimers.TotemBuffAuraSpells = {
     [5672] = { 5672, 6371, 6372, 10460, 10461 }, -- Healing Stream
     [16191] = { 16191, 17355, 17360 }, -- Mana Tide
     [5677] = { 5677, 10491, 10493, 10494 }, -- Mana Spring
+    [24853] = { 24853 }, -- Mana Spring of the Ancient Mana Spring Totem (Enamored Water Spirit, ItemTotems)
     [8185] = { 8185, 10534, 10535 }, -- Fire Resistance
     [8178] = { 8178 }, -- Grounding
     [10596] = { 10596, 10598, 10599 }, -- Nature Resistance

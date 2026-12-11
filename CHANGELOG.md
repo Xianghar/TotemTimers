@@ -1,5 +1,8 @@
 # TotemTimers
 
+## 20.36
+- Better support for Ancient Mana Totem
+
 ## 20.35
 - Added glow for Clearcasting
 

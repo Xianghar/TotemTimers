@@ -277,6 +277,8 @@ end
 local function IsOtherTotemActive(timer)
     local active = timer and timer.activeTotem
     if not active or (issecretvalue and issecretvalue(active)) then return true end
+    -- item totems (TotemTimers.ItemTotems) are never assigned, their spell can have the name of the assigned totem
+    if TotemTimers.ItemTotems and TotemTimers.ItemTotems[active] then return true end
     local assigned = timer.button:GetAttribute("*spell1")
     if not assigned then return true end
     return C_Spell.GetSpellName(active) ~= C_Spell.GetSpellName(assigned)
