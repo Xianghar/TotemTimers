@@ -326,6 +326,10 @@ TotemTimers.DefaultProfile = {
         MaelstromIconAtCharacter = true,
         -- stop pulse from the stack icon on reaching 5 stacks (detected from Lightning Bolt, CombatCDs.lua)
         MaelstromStopPulse = true,
+        -- proc graphics at the character (CombatCDs.lua): Fulmination while the Stormstrike button shows its reset
+        -- glow, Echo of the Elements left and right while Clearcasting is up
+        StormstrikeOverlay = true,
+        ClearcastingOverlay = true,
         EnhanceCDsOneRow = false,
 
 

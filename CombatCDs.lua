@@ -285,6 +285,9 @@ function TotemTimers.CreateEnhanceCDs()
         end
     end
 
+    -- Fulmination (Stormstrike reset) and Clearcasting at the character
+    TotemTimers.CreateProcOverlays()
+
     -- the glow of the Lightning Bolt/Chain Lightning buttons needs the stack count in Lua, which can be secret (the
     -- Gamepad UI's Lightning Bolt buttons show stacks and glow with AuraDisplays); 5 stacks are detected from Lightning
     -- Bolt's cost and cast time for the warning and the pulse (IsMaelstromAtMax)
@@ -359,11 +362,15 @@ end
 -- opacity of the icon: above the character it follows the game's opacity of proc graphics (CVar
 -- spellActivationOverlayOpacity, "Spell Alert Opacity", 0 to 1; SpellActivationOverlay.lua sets it as the alpha of
 -- its frame), otherwise opaque
-local function GetMaelstromIconAlpha()
-    if not TotemTimers.ActiveProfile.MaelstromIconAtCharacter then return 1 end
+local function GetProcOverlayAlpha()
     local value = tonumber(C_CVar.GetCVar("spellActivationOverlayOpacity"))
     if not value then return 1 end
     return math.max(0, math.min(1, value))
+end
+
+local function GetMaelstromIconAlpha()
+    if not TotemTimers.ActiveProfile.MaelstromIconAtCharacter then return 1 end
+    return GetProcOverlayAlpha()
 end
 
 function TotemTimers.UpdateMaelstromIcon()
@@ -385,6 +392,8 @@ function TotemTimers.UpdateMaelstromIcon()
             preview.pulse:Stop()
         end
     end
+    -- the Fulmination overlay sits above the icon, and both follow the game's opacity of proc graphics
+    if TotemTimers.UpdateProcOverlays then TotemTimers.UpdateProcOverlays() end
 end
 
 TotemTimers.OptionsShownChanged = function(shown)
@@ -412,6 +421,58 @@ end)
 -- is enabled.
 local function IsSecret(value)
     return issecretvalue and issecretvalue(value) or false
+end
+
+local UpdateFulminationOverlay
+
+-- any Maelstrom stacks in Lua (for the position of the Fulmination spell alert): out of combat from the aura if it
+-- isn't secret, otherwise from Lightning Bolt's mana cost, which each stack lowers by 20%: below the highest cost seen
+-- for this rank means stacks (other cost reductions are rare), cost and cast time 0 means 5 stacks. Cost 0 with a
+-- cast time is Clearcasting and tells nothing. nil: unknown.
+local lightningBoltMaxCost, lightningBoltCostSpell
+
+local function HasMaelstromStacks()
+    if not InCombatLockdown() and C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID then
+        local known, found = true, false
+        for _, id in pairs(TotemTimers.MaelstromAuraSpells or {}) do
+            local aura = C_UnitAuras.GetPlayerAuraBySpellID(id)
+            if IsSecret(aura) then known = false break end
+            if aura then found = true end
+        end
+        if known and found then return true end
+        -- not found: still read the cost below, to learn the full cost
+    end
+    local spell = SpellNames[SpellIDs.LightningBolt]
+    if not spell then return nil end
+    local info = C_Spell.GetSpellInfo(spell)
+    local castTime = info and info.castTime
+    if type(castTime) ~= "number" or IsSecret(castTime) then return nil end
+    if info.spellID ~= lightningBoltCostSpell then
+        lightningBoltCostSpell = info.spellID
+        lightningBoltMaxCost = nil
+    end
+    local costs = C_Spell.GetSpellPowerCost(spell)
+    if IsSecret(costs) then return nil end
+    local cost = 0
+    for _, costInfo in ipairs(costs or {}) do
+        if IsSecret(costInfo.name) then return nil end
+        if costInfo.name == "MANA" then
+            cost = costInfo.cost
+            if type(cost) ~= "number" or IsSecret(cost) then return nil end
+        end
+    end
+    if cost <= 0 then
+        if castTime <= 0 then return true end
+        return nil
+    end
+    if not lightningBoltMaxCost or cost > lightningBoltMaxCost then lightningBoltMaxCost = cost end
+    return cost < lightningBoltMaxCost * 0.95
+end
+
+local maelstromStacks = false
+
+function TotemTimers.HasMaelstromStacks()
+    return maelstromStacks
 end
 
 local function IsMaelstromAtMax()
@@ -470,6 +531,11 @@ local maelstromCheckPending = false
 local maelstromFrame = CreateFrame("Frame")
 
 local function CheckMaelstromStacks()
+    local stacks = HasMaelstromStacks()
+    if stacks ~= nil and stacks ~= maelstromStacks then
+        maelstromStacks = stacks
+        if UpdateFulminationOverlay then UpdateFulminationOverlay() end
+    end
     local atMax = IsMaelstromAtMax()
     if atMax == nil then return end
     if atMax and maelstromAtMax == false then
@@ -499,9 +565,12 @@ local function UpdateMaelstromWatch()
         maelstromFrame:RegisterUnitEvent("UNIT_AURA", "player")
         maelstromFrame:RegisterEvent("SPELL_UPDATE_USABLE")
         maelstromAtMax = IsMaelstromAtMax()
+        local stacks = HasMaelstromStacks()
+        if stacks ~= nil then maelstromStacks = stacks end
     else
         maelstromFrame:UnregisterAllEvents()
         maelstromAtMax = nil
+        maelstromStacks = false
     end
 end
 
@@ -546,6 +615,134 @@ local function UpdateResetGlowNames()
     end
     local GamePad = TotemTimers.GamePad
     if GamePad and GamePad.UpdateResetGlows then GamePad.UpdateResetGlows() end
+    UpdateFulminationOverlay()
+end
+
+-- proc graphics at the character, in the style of the game's spell activation overlays (SpellActivationOverlay.lua:
+-- a 204.8 square frame at the screen center, "Top" overlays 204.8 x 102.4 on its top edge, "Left"/"Right" 102.4 x
+-- 204.8 beside it, the right one mirrored), opacity from the game's "Spell Alert Opacity" (CVar
+-- spellActivationOverlayOpacity). Textures of the Cataclysm client (from the SpellActivationOverlay addon):
+-- * Fulmination (textures/fulmination) while the Stormstrike button shows its reset glow (known in Lua), option
+--   StormstrikeOverlay; above the Maelstrom stack icon when that is shown above the character, otherwise in the
+--   icon's place (anchor TotemTimers_MaelstromIconFrame, the "Top" position by default)
+-- * Echo of the Elements (textures/echo_of_the_elements) left and right while Clearcasting (Elemental Focus) is up,
+--   option ClearcastingOverlay. The aura can be secret, so the game decides: an AuraDisplay in image mode per side
+--   with applications 0 (shown while the aura is up, like the Clearcasting glow)
+local PROC_LONG_SIDE = 256 * 0.8
+local PROC_SHORT_SIDE = 128 * 0.8
+local fulminationOverlay
+local clearcastingOverlay
+
+local function SetPulse(group, play)
+    if play then
+        if not group:IsPlaying() then group:Play() end
+    else
+        group:Stop()
+    end
+end
+
+local function CreatePulse(texture)
+    local group = texture:CreateAnimationGroup()
+    group:SetLooping("BOUNCE")
+    local scale = group:CreateAnimation("Scale")
+    scale:SetScaleFrom(1, 1)
+    scale:SetScaleTo(1.06, 1.06)
+    scale:SetOrigin("CENTER", 0, 0)
+    scale:SetDuration(0.4)
+    scale:SetSmoothing("IN_OUT")
+    return group
+end
+
+UpdateFulminationOverlay = function()
+    local overlay = fulminationOverlay
+    local profile = TotemTimers.ActiveProfile
+    if not overlay or not profile then return end
+    local shown = profile.StormstrikeOverlay and SpellNames[SpellIDs.StormStrike]
+            and resetGlowNames[SpellNames[SpellIDs.StormStrike]] or false
+    overlay:ClearAllPoints()
+    if MaelstromIcon and MaelstromIcon:IsShown() and profile.MaelstromIconAtCharacter then
+        if maelstromStacks then
+            -- stack icon showing: the visible bottom of the Fulmination image (row 106 of 128) on the top of the
+            -- large outer bolts of the stack images (row 52 of 128 in mw3-mw5)
+            overlay:SetPoint("BOTTOM", MaelstromIcon, "TOP", 0,
+                    -MaelstromIcon:GetHeight() * 52 / 128 - overlay:GetHeight() * 22 / 128)
+        else
+            -- no stacks: in the stack icon's place
+            overlay:SetPoint("BOTTOM", MaelstromIcon, "BOTTOM")
+        end
+    else
+        overlay:SetPoint("BOTTOM", TotemTimers_MaelstromIconFrame, "CENTER")
+    end
+    overlay:SetAlpha(GetProcOverlayAlpha())
+    overlay:SetShown(shown)
+    SetPulse(overlay.pulse, shown)
+end
+
+local function UpdateClearcastingOverlay()
+    local overlay = clearcastingOverlay
+    local profile = TotemTimers.ActiveProfile
+    if not overlay or not profile then return end
+    overlay:SetAlpha(GetProcOverlayAlpha())
+    for _, display in ipairs(overlay.displays) do
+        display:SetSlotEnabled(CLEARCASTING_SLOT, profile.ClearcastingOverlay and true or false)
+    end
+end
+
+function TotemTimers.UpdateProcOverlays()
+    UpdateFulminationOverlay()
+    UpdateClearcastingOverlay()
+end
+
+function TotemTimers.CreateProcOverlays()
+    local strata = MaelstromIcon and MaelstromIcon:GetFrameStrata() or "MEDIUM"
+
+    fulminationOverlay = CreateFrame("Frame", "TotemTimers_FulminationOverlay", UIParent)
+    fulminationOverlay:SetSize(PROC_LONG_SIDE, PROC_SHORT_SIDE)
+    fulminationOverlay:SetFrameStrata(strata)
+    fulminationOverlay:EnableMouse(false)
+    local texture = fulminationOverlay:CreateTexture(nil, "ARTWORK")
+    texture:SetAllPoints(fulminationOverlay)
+    texture:SetTexture("Interface/AddOns/TotemTimers/textures/fulmination")
+    fulminationOverlay.pulse = CreatePulse(texture)
+    fulminationOverlay:Hide()
+
+    local ccSpells = {}
+    for _, id in pairs(TotemTimers.ClearcastingAuraSpells or {}) do
+        ccSpells[id] = true
+    end
+    if next(ccSpells) then
+        -- the square frame at the screen center, the sides beside it
+        clearcastingOverlay = CreateFrame("Frame", "TotemTimers_ClearcastingOverlay", UIParent)
+        clearcastingOverlay:SetSize(PROC_LONG_SIDE, PROC_LONG_SIDE)
+        clearcastingOverlay:SetPoint("CENTER", UIParent, "CENTER")
+        clearcastingOverlay:SetFrameStrata(strata)
+        clearcastingOverlay:EnableMouse(false)
+        clearcastingOverlay.displays = {}
+        for _, side in ipairs({ "LEFT", "RIGHT" }) do
+            local region = CreateFrame("Frame", nil, clearcastingOverlay)
+            region:SetSize(PROC_SHORT_SIDE, PROC_LONG_SIDE)
+            if side == "LEFT" then
+                region:SetPoint("RIGHT", clearcastingOverlay, "LEFT")
+            else
+                region:SetPoint("LEFT", clearcastingOverlay, "RIGHT")
+            end
+            local display = TotemTimers.AuraDisplay:new(region, "player", {
+                image = {
+                    region = region,
+                    texture = "Interface/AddOns/TotemTimers/textures/echo_of_the_elements",
+                    applications = 0,
+                    pulse = true,
+                    texCoord = side == "RIGHT" and { 1, 0, 0, 1 } or nil,
+                },
+            })
+            if display then
+                display:AddSlot(CLEARCASTING_SLOT, ccSpells, 3)
+                table.insert(clearcastingOverlay.displays, display)
+            end
+        end
+    end
+
+    TotemTimers.UpdateProcOverlays()
 end
 
 local function SetResetGlow(button, duration)

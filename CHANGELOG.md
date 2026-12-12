@@ -2,6 +2,7 @@
 
 ## 20.36
 - Better support for Ancient Mana Totem
+- Added Clearcasting and Stormstrike reset spell overlay
 
 ## 20.35
 - Added glow for Clearcasting

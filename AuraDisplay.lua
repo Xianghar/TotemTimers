@@ -110,9 +110,9 @@ end)
 --   tint, maskAtlas, maskInset: dot mode with a tint over the dot region (see above)
 --   glow: { region = region, minApplications = n, round = bool }: glow mode, a glow around the region while the aura
 --     has at least n stacks (see InitGlowButton), round: the round glow (round Gamepad UI buttons)
---   image: { region = region, texture = path, applications = n, exact = bool, pulse = bool }: image mode, the
---     texture over the region while the aura has n stacks (exact) or at least n stacks, optionally pulsing (see
---     InitImageButton)
+--   image: { region = region, texture = path, applications = n, exact = bool, pulse = bool, texCoord = {...} }:
+--     image mode, the texture over the region while the aura has n stacks (exact) or at least n stacks (0: while
+--     the aura is up), optionally pulsing, texCoord: arguments of SetTexCoord (e.g. mirrored) (see InitImageButton)
 function AuraDisplay:new(parent, unit, options)
     if not IsAuraContainerAvailable() then return end
     local display = setmetatable({}, AuraDisplay)
@@ -558,6 +558,7 @@ function AuraDisplay:InitImageButton(button, frameLevel, regions)
     local texture = bar:CreateTexture(nil, "OVERLAY")
     texture:SetAllPoints(button)
     texture:SetTexture(image.texture)
+    if image.texCoord then texture:SetTexCoord(unpack(image.texCoord)) end
     regions.bar = bar
     regions.image = texture
 

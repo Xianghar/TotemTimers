@@ -222,6 +222,9 @@ L["MaelstromIconAtCharacterDesc"] = "Shows the lightning bolt icon above your ch
 L["Sound At 5 Stacks"] = true
 L["Maelstrom Sound Desc"] = "Plays a sound when Maelstrom Weapon reaches 5 stacks (detected by Lightning Bolt becoming instant and free)"
 L["Maelstrom Stop Pulse Desc"] = "The lightning bolt icon gives a big visible pulse when Maelstrom Weapon reaches 5 stacks (detected by Lightning Bolt becoming instant and free)"
+L["Spell Alerts"] = true
+L["Stormstrike Overlay Desc"] = "Shows a spell alert above your character (above the lightning bolt icon when that is shown there) while the Stormstrike button glows after its cooldown was reset. Uses the game's Spell Alert Opacity setting"
+L["Clearcasting Overlay Desc"] = "Shows a spell alert to the left and right of your character while Clearcasting (Elemental Focus) is active. Uses the game's Spell Alert Opacity setting"
 L["Shield Sound Desc"] = "Plays a sound when Lightning Shield or Water Shield is removed: expired, last charge used or replaced by another shield. Sound only, no text message."
 
 L["Arena"] = true

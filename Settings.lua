@@ -976,6 +976,12 @@ end
         end
     end
 
+    -- proc graphics at the character (CombatCDs.lua)
+    SettingsFunctions.StormstrikeOverlay = function(value)
+        if TotemTimers.UpdateProcOverlays then TotemTimers.UpdateProcOverlays() end
+    end
+    SettingsFunctions.ClearcastingOverlay = SettingsFunctions.StormstrikeOverlay
+
     SettingsFunctions.MaelstromIconSize = function(value)
         if TotemTimers.Maelstrom and TotemTimers.LayoutEnhanceCDs then
             TotemTimers.LayoutEnhanceCDs()

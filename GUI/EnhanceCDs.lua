@@ -648,6 +648,41 @@ TotemTimers.options.args.enhancecds.args.options.args.MaelstromStopPulseDemo = {
     end,
 }
 
+-- proc graphics at the character in the style of the game's spell alerts (CombatCDs.lua)
+TotemTimers.options.args.enhancecds.args.options.args.SpellAlertsHeader = {
+    order = 60,
+    type = "header",
+    name = L["Spell Alerts"],
+}
+
+TotemTimers.options.args.enhancecds.args.options.args.StormstrikeOverlay = {
+    order = 61,
+    type = "toggle",
+    name = SpellOptionName(SpellIDs.StormStrike),
+    desc = L["Stormstrike Overlay Desc"],
+    set = function(info, val)
+        TotemTimers.ActiveProfile.StormstrikeOverlay = val
+        TotemTimers.ProcessSetting("StormstrikeOverlay")
+    end,
+    get = function(info)
+        return TotemTimers.ActiveProfile.StormstrikeOverlay
+    end,
+}
+
+TotemTimers.options.args.enhancecds.args.options.args.ClearcastingOverlay = {
+    order = 62,
+    type = "toggle",
+    name = SpellOptionName(TotemTimers.ClearcastingAuraSpells and TotemTimers.ClearcastingAuraSpells[1] or 16246),
+    desc = L["Clearcasting Overlay Desc"],
+    set = function(info, val)
+        TotemTimers.ActiveProfile.ClearcastingOverlay = val
+        TotemTimers.ProcessSetting("ClearcastingOverlay")
+    end,
+    get = function(info)
+        return TotemTimers.ActiveProfile.ClearcastingOverlay
+    end,
+}
+
 local ACD = LibStub("AceConfigDialog-3.0")
 local frame, categoryID = ACD:AddToBlizOptions("TotemTimers", L["Combat Cooldowns"], "TotemTimers", "enhancecds")
 TotemTimers.HookGUIFrame(frame, categoryID)
