@@ -530,6 +530,8 @@ SettingsFunctions = {
                 _G[name]:SetPoint(pos[1], pos[2], pos[3], pos[4], pos[5])
             end
         end
+        -- the right Clearcasting spell alert mirrors the left one's position
+        if TotemTimers.UpdateProcOverlays then TotemTimers.UpdateProcOverlays() end
     end,
 
     WeaponBarDirection = function(value, Timers)
@@ -981,6 +983,7 @@ end
         if TotemTimers.UpdateProcOverlays then TotemTimers.UpdateProcOverlays() end
     end
     SettingsFunctions.ClearcastingOverlay = SettingsFunctions.StormstrikeOverlay
+    SettingsFunctions.LightningMasteryOverlay = SettingsFunctions.StormstrikeOverlay
 
     SettingsFunctions.MaelstromIconSize = function(value)
         if TotemTimers.Maelstrom and TotemTimers.LayoutEnhanceCDs then

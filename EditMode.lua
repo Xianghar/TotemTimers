@@ -446,6 +446,16 @@ local function MaelstromIconContent()
     end
 end
 
+-- the left images of the side spell alerts (ClearcastingOverlay, LightningMasteryOverlay), the right ones mirror
+-- them (CombatCDs.lua)
+local function ClearcastingContent()
+    return TotemTimers.GetClearcastingOverlayRegions and TotemTimers.GetClearcastingOverlayRegions()
+end
+
+function TotemTimers.IsInEditMode()
+    return LEM and LEM:IsInEditMode() or false
+end
+
 -- an always visible menu (MenusAlwaysVisible) anchored to its own frame
 local function MenuContent(anchor)
     return function()
@@ -475,6 +485,12 @@ local TimerNames = {
     [8] = "Weapon Tracker",
 }
 
+-- previews shown while the Edit Mode is open (CombatCDs.lua)
+local function UpdatePreviews()
+    if TotemTimers.UpdateMaelstromIcon then TotemTimers.UpdateMaelstromIcon() end
+    if TotemTimers.UpdateProcOverlays then TotemTimers.UpdateProcOverlays() end
+end
+
 function TotemTimers.SetupEditMode()
     if not LEM or #entries > 0 then
         return
@@ -488,6 +504,7 @@ function TotemTimers.SetupEditMode()
         { TotemTimers_EnhanceCDsFrame, L["Combat Cooldowns"], EnhanceCDsContent },
         { TotemTimers_MultiSpellFrame, L["Multicast Menu"], MenuContent(TotemTimers_MultiSpellFrame) },
         { TotemTimers_MaelstromIconFrame, L["Maelstrom Icon"], MaelstromIconContent },
+        { TotemTimers_ClearcastingFrame, L["Side Spell Alerts"], ClearcastingContent },
     }
     for i = 1, 4 do
         local frame = _G["TotemTimers_CastBar" .. i]
@@ -519,6 +536,8 @@ function TotemTimers.SetupEditMode()
     end
 
     LEM:RegisterCallback("enter", function()
+        -- previews of the Maelstrom stack icon and the spell alerts that can be moved
+        UpdatePreviews()
         UpdateSelections()
         if not ticker then
             -- settings can change while the Edit Mode is open, and the selections follow their frames' sizes
@@ -530,6 +549,7 @@ function TotemTimers.SetupEditMode()
             ticker:Cancel()
             ticker = nil
         end
+        UpdatePreviews()
     end)
 
     local events = CreateFrame("Frame")

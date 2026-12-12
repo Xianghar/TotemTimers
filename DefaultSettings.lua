@@ -330,6 +330,7 @@ TotemTimers.DefaultProfile = {
         -- glow, Echo of the Elements left and right while Clearcasting is up
         StormstrikeOverlay = true,
         ClearcastingOverlay = true,
+        LightningMasteryOverlay = true,
         EnhanceCDsOneRow = false,
 
 
@@ -355,6 +356,9 @@ TotemTimers.DefaultProfile = {
             -- bottom edge of the Maelstrom stack icon above the character (MaelstromIconAtCharacter): on the top edge
             -- of the game's proc graphics frame (204.8 square at the screen center)
             TotemTimers_MaelstromIconFrame = {"CENTER", "UIParent", "CENTER", 0, 102.4},
+            -- center of the left Clearcasting spell alert image (left of the proc graphics frame), the right image
+            -- mirrors it around the screen center
+            TotemTimers_ClearcastingFrame = {"CENTER", "UIParent", "CENTER", -153.6, 0},
             TotemTimers_CastBar1 = {"BOTTOM", "UIParent", "BOTTOM", -532, 398},
             TotemTimers_CastBar2 = {"BOTTOM", "UIParent", "BOTTOM", -532, 434},
             TotemTimers_CastBar3 = {"BOTTOM", "UIParent", "BOTTOM", -532, 470},

@@ -683,6 +683,21 @@ TotemTimers.options.args.enhancecds.args.options.args.ClearcastingOverlay = {
     end,
 }
 
+TotemTimers.options.args.enhancecds.args.options.args.LightningMasteryOverlay = {
+    order = 63,
+    type = "toggle",
+    name = SpellOptionName(TotemTimers.LightningMasteryAuraSpells and TotemTimers.LightningMasteryAuraSpells[1] or 16166),
+    desc = L["Lightning Mastery Overlay Desc"],
+    hidden = function() return not TotemTimers.LightningMasteryAuraSpells end,
+    set = function(info, val)
+        TotemTimers.ActiveProfile.LightningMasteryOverlay = val
+        TotemTimers.ProcessSetting("LightningMasteryOverlay")
+    end,
+    get = function(info)
+        return TotemTimers.ActiveProfile.LightningMasteryOverlay
+    end,
+}
+
 local ACD = LibStub("AceConfigDialog-3.0")
 local frame, categoryID = ACD:AddToBlizOptions("TotemTimers", L["Combat Cooldowns"], "TotemTimers", "enhancecds")
 TotemTimers.HookGUIFrame(frame, categoryID)

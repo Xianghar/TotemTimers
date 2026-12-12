@@ -112,7 +112,8 @@ end)
 --     has at least n stacks (see InitGlowButton), round: the round glow (round Gamepad UI buttons)
 --   image: { region = region, texture = path, applications = n, exact = bool, pulse = bool, texCoord = {...} }:
 --     image mode, the texture over the region while the aura has n stacks (exact) or at least n stacks (0: while
---     the aura is up), optionally pulsing, texCoord: arguments of SetTexCoord (e.g. mirrored) (see InitImageButton)
+--     the aura is up), optionally pulsing, texCoord: arguments of SetTexCoord (e.g. mirrored) (see InitImageButton);
+--     drain = true: shown while the aura is up, losing its color from top to bottom over the aura's duration
 function AuraDisplay:new(parent, unit, options)
     if not IsAuraContainerAvailable() then return end
     local display = setmetatable({}, AuraDisplay)
@@ -166,6 +167,9 @@ function AuraDisplay:GetConfig()
     if self.image then
         -- the mask's margin follows the width of the region
         config.imageWidth = math.floor(self.image.region:GetWidth() + 0.5)
+        if self.image.drain then
+            config.imageHeight = math.floor(self.image.region:GetHeight() + 0.5)
+        end
     end
     if timer then
         config.showBar = not timer.timerOnButton or timer.forceBar or false
@@ -186,7 +190,7 @@ function AuraDisplay:GetConfig()
 end
 
 local configKeys = { "timeShown", "timeStyle", "showBar", "showSwirl", "texture", "barColor", "backgroundColor", "font", "textColor",
-    "dotColor", "glowHeight", "glowWide", "imageWidth" }
+    "dotColor", "glowHeight", "glowWide", "imageWidth", "imageHeight" }
 
 local function ConfigSignature(config)
     local parts = {}
@@ -535,6 +539,10 @@ end
 -- empty part of the bar (mask from the right end of the bar's fill texture to the bar's right end): with n stacks
 -- the image is shown in full, from n + 1 stacks the mask has no area left. Should the mask not be possible, the
 -- image is shown from n stacks on (cumulative images, like the Maelstrom textures, still look right then).
+-- drain: instead of the application bar an invisible vertical duration bar (remaining time, the game runs it, the
+-- remaining time can be secret) whose fill shrinks from the top; the image is masked to the fill, a desaturated copy
+-- to the part above it, so the image loses its color from top to bottom. Both masks reach far beyond the bar on the
+-- side away from the fill's top edge, so neither ever has zero height.
 -- pulse: a slight scaling pulse, run by the animator (keeps running while the image is hidden).
 function AuraDisplay:InitImageButton(button, frameLevel, regions)
     local image = self.image
@@ -549,11 +557,19 @@ function AuraDisplay:InitImageButton(button, frameLevel, regions)
     bar:SetStatusBarTexture("Interface/Buttons/WHITE8X8")
     bar:SetStatusBarColor(0, 0, 0, 0)
     bar:SetAllPoints(button)
-    button:SetApplicationBar(bar, {
-        minApplications = count,
-        maxApplications = image.exact and count + 1 or count,
-        interpolation = Enum.StatusBarInterpolation.Immediate,
-    })
+    if image.drain then
+        bar:SetOrientation("VERTICAL")
+        button:SetDurationBar(bar, {
+            interpolation = Enum.StatusBarInterpolation.Immediate,
+            direction = Enum.StatusBarTimerDirection.RemainingTime,
+        })
+    else
+        button:SetApplicationBar(bar, {
+            minApplications = count,
+            maxApplications = image.exact and count + 1 or count,
+            interpolation = Enum.StatusBarInterpolation.Immediate,
+        })
+    end
 
     local texture = bar:CreateTexture(nil, "OVERLAY")
     texture:SetAllPoints(button)
@@ -562,7 +578,33 @@ function AuraDisplay:InitImageButton(button, frameLevel, regions)
     regions.bar = bar
     regions.image = texture
 
-    if image.exact then
+    local drained
+    if image.drain then
+        drained = bar:CreateTexture(nil, "OVERLAY")
+        drained:SetAllPoints(button)
+        drained:SetTexture(image.texture)
+        if image.texCoord then drained:SetTexCoord(unpack(image.texCoord)) end
+        drained:SetDesaturated(true)
+        drained:SetVertexColor(0.8, 0.8, 0.8)
+        regions.drained = drained
+        pcall(function()
+            local fill = bar:GetStatusBarTexture()
+            local width = (image.region:GetWidth() or 0) * 0.2
+            local height = (image.region:GetHeight() or 0) * 1.1
+            local colored = bar:CreateMaskTexture()
+            colored:SetTexture("Interface/Buttons/WHITE8X8", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            colored:SetPoint("TOPLEFT", fill, "TOPLEFT", -width, 0)
+            colored:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", width, -height)
+            texture:AddMaskTexture(colored)
+            local gray = bar:CreateMaskTexture()
+            gray:SetTexture("Interface/Buttons/WHITE8X8", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            gray:SetPoint("TOPLEFT", bar, "TOPLEFT", -width, height)
+            gray:SetPoint("BOTTOMRIGHT", fill, "TOPRIGHT", width, 0)
+            drained:AddMaskTexture(gray)
+            regions.mask = colored
+            regions.drainedMask = gray
+        end)
+    elseif image.exact then
         pcall(function()
             local mask = bar:CreateMaskTexture()
             mask:SetTexture("Interface/Buttons/WHITE8X8", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
@@ -579,13 +621,15 @@ function AuraDisplay:InitImageButton(button, frameLevel, regions)
         local ok, animation = pcall(function()
             local group = animator:CreateAnimationGroup()
             group:SetLooping("BOUNCE")
-            local scale = group:CreateAnimation("Scale")
-            scale:SetTarget(texture)
-            scale:SetScaleFrom(1, 1)
-            scale:SetScaleTo(1.06, 1.06)
-            scale:SetOrigin("CENTER", 0, 0)
-            scale:SetDuration(0.4)
-            scale:SetSmoothing("IN_OUT")
+            for _, target in ipairs({ texture, drained }) do
+                local scale = group:CreateAnimation("Scale")
+                scale:SetTarget(target)
+                scale:SetScaleFrom(1, 1)
+                scale:SetScaleTo(1.06, 1.06)
+                scale:SetOrigin("CENTER", 0, 0)
+                scale:SetDuration(0.4)
+                scale:SetSmoothing("IN_OUT")
+            end
             return group
         end)
         if ok then

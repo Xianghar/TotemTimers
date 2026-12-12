@@ -46,7 +46,16 @@
             <Anchor point="CENTER" relativePoint="CENTER" y="102.4"/>
         </Anchors>
     </Frame>
-  
+
+    <!-- the Clearcasting spell alert (ClearcastingOverlay): the left image's center, the right one mirrors it around
+         the screen center -->
+    <Frame name="TotemTimers_ClearcastingFrame" parent="UIParent" clampedToScreen="true" frameStrata="LOW" movable="true" dontSavePosition="true" hidden="true">
+        <Size x="1" y="1" />
+        <Anchors>
+            <Anchor point="CENTER" relativePoint="CENTER" x="-153.6"/>
+        </Anchors>
+    </Frame>
+
   <!-- <Frame name="TotemTimers_CrowdControlFrame" clampedToScreen="true" frameStrata="LOW" movable="true" enableMouse="true" hidden="true">
     <Size x="1" y="1" />
     <Anchors>

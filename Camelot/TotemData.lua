@@ -356,6 +356,10 @@ TotemTimers.MaelstromAuraSpells = { 408505 }
 -- aura spell IDs of the Clearcasting buff of the talent Elemental Focus (16164), the shock buttons glow while it is up
 TotemTimers.ClearcastingAuraSpells = { 16246 }
 
+-- aura spell IDs of the buff of the talent Lightning Mastery (16166, the ID of Classic's Elemental Mastery; 15 s), the
+-- side spell alert with the lightning bolt is shown while it is up
+TotemTimers.LightningMasteryAuraSpells = { 16166 }
+
 -- aura spell IDs of all ranks of the totem buffs, by the buff of TotemData (rank 1), used by the aura containers
 -- of the range dots
 TotemTimers.TotemBuffAuraSpells = {
