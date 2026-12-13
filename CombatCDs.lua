@@ -73,6 +73,8 @@ local COOLDOWN_BUFFS = {
     [SpellIDs.ElementalMastery] = TotemTimers.LightningMasteryAuraSpells, -- Lightning Mastery on Forever
     [SpellIDs.ShamanisticRage] = TotemTimers.FarseerRageAuraSpells, -- Rage of the Farseer on Forever
 }
+TotemTimers.CooldownBuffs = COOLDOWN_BUFFS -- also the Gamepad UI buttons of these spells (GamePadActionButtons.lua)
+TotemTimers.CooldownBuffSwipeColor = { 0.6, 0.6, 1, 0.7 }
 
 -- Lightning Bolt only without the Maelstrom talent (with it, it glows at 5 Maelstrom stacks)
 function TotemTimers.IsClearcastingSpell(spellID)
@@ -147,7 +149,7 @@ function TotemTimers.CreateEnhanceCDs()
         end
 
         local buffDisplay = TotemTimers.AuraDisplay:new(cd.button, "player", {
-            buff = true, swipeTexture = "Interface\\Buttons\\WHITE8X8", swipeColor = { 0.6, 0.6, 1, 0.7 },
+            buff = true, swipeTexture = "Interface\\Buttons\\WHITE8X8", swipeColor = TotemTimers.CooldownBuffSwipeColor,
         })
         if buffDisplay then
             for spell, auras in pairs(COOLDOWN_BUFFS) do

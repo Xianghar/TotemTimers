@@ -104,6 +104,8 @@ end)
 -- options, for parents that aren't XiTimers buttons (without time, icons, count):
 --   textAnchor: region the time (or the charges) is centered on, instead of the parent's time string
 --   noIcon: the slot buttons show no icon (the parent shows one itself)
+--   maskedIcon = true (with maskAtlas, maskInset): the icon covers the whole parent cut out by the mask, like the
+--     icons of the Gamepad UI buttons (other parents than XiTimers buttons, e.g. to cover the button's own cooldown)
 --   swipeTexture, swipeInset, swipeColor: texture (e.g. round), inset from the edges and color ({ r, g, b, a }) of
 --     the swipe
 --   forGamePad: the time is formatted for Gamepad UI buttons (no "s" for seconds, see XiTimers.GetTimeFormatter)
@@ -135,6 +137,7 @@ function AuraDisplay:new(parent, unit, options)
     display.tint = options and options.tint or false
     display.maskAtlas = options and options.maskAtlas
     display.maskInset = options and options.maskInset or 0
+    display.maskedIcon = options and options.maskedIcon or false
     display.swipeTexture = options and options.swipeTexture
     display.swipeInset = options and options.swipeInset or 0
     display.swipeColor = options and options.swipeColor
@@ -708,8 +711,20 @@ function AuraDisplay:InitSlotButton(button, frameLevel, regions)
             iconParent:SetFrameLevel(level + 2)
         end
         icon = iconParent:CreateTexture(nil, "ARTWORK")
-        icon:SetAllPoints(parent.icons[1])
-        icon:SetTexCoord(parent.icons[1]:GetTexCoord())
+        if self.maskedIcon then
+            -- like the Gamepad UI's icons: the whole button with full tex coords, cut out by the mask
+            icon:SetAllPoints(parent)
+            icon:SetTexCoord(0, 1, 0, 1)
+            local inset = self.maskInset
+            local mask = iconParent:CreateMaskTexture()
+            mask:SetAtlas(self.maskAtlas, false, nil, nil, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            mask:SetPoint("TOPLEFT", parent, "TOPLEFT", inset, -inset)
+            mask:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -inset, inset)
+            icon:AddMaskTexture(mask)
+        else
+            icon:SetAllPoints(parent.icons[1])
+            icon:SetTexCoord(parent.icons[1]:GetTexCoord())
+        end
         button:SetIcon(icon)
     end
 

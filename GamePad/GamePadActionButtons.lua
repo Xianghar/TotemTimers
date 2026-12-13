@@ -32,6 +32,9 @@ local SpellIDs = TotemTimers.SpellIDs
 --   Nova, Lightning Bolt without the Maelstrom talent; with option GamePadTimers): the action bar's proc glow while
 --   the Clearcasting buff of Elemental Focus is up (TotemTimers.ClearcastingAuraSpells; AuraDisplay glow mode with minApplications 0, the
 --   buff has no stacks), like the combat cooldowns' shock buttons.
+-- - Spells with a buff (TotemTimers.CooldownBuffs, CombatCDs.lua: Lightning Mastery, Rage of the Farseer; with option
+--   GamePadTimers): an AuraDisplay shows the buff's remaining time (time and blue swipe like the combat cooldown
+--   buttons) while it is up.
 local SHIELD_SLOT = "shield"
 local CLEARCASTING_SLOT = "clearcasting"
 -- Clearcasting glow displays by Gamepad UI button and shape (round: true/false)
@@ -40,6 +43,8 @@ local MAELSTROM_SLOT = "maelstrom"
 -- Maelstrom displays by Gamepad UI button and shape (round: true/false), { count = AuraDisplay, glow = AuraDisplay }
 local maelstromDisplays = {}
 local FLAMESHOCK_SLOT = "flameshock"
+-- buff displays by Gamepad UI button and shape (round: true/false), one slot per spell of TotemTimers.CooldownBuffs
+local buffDisplays = {}
 local shieldDisplays = {} -- AuraDisplay by Gamepad UI button, kept once created (frames can't be destroyed)
 -- Flame Shock displays by Gamepad UI button and shape (round: true/false), { time = AuraDisplay, tint = AuraDisplay }
 local flameShockDisplays = {}
@@ -221,6 +226,54 @@ local function CreateFlameShockDisplays(button, round)
         displays.time:AddSlot(FLAMESHOCK_SLOT, spells, level + 1, "HARMFUL|PLAYER")
     end
     return displays
+end
+
+-- the buff of a cooldown spell (TotemTimers.CooldownBuffs): one display per button and shape with a slot per spell
+local function CreateBuffDisplay(button, round)
+    local display = TotemTimers.AuraDisplay:new(button, "player", {
+        textAnchor = button, swipeTexture = round and CIRCLE_SWIPE or SQUARE_SWIPE, swipeInset = MASK_INSET,
+        swipeColor = TotemTimers.CooldownBuffSwipeColor, forGamePad = true,
+        -- the buff's icon covers the button's own cooldown (swipe and numbers) while the buff is up
+        maskedIcon = true, maskAtlas = round and "CircleMask" or "SquareMask", maskInset = MASK_INSET,
+    })
+    if not display then return end
+    local level = math.max(GetOverlayLevel(button) - button:GetFrameLevel(), 2) + 1
+    for spell, auras in pairs(TotemTimers.CooldownBuffs) do
+        local ids = {}
+        for _, id in pairs(auras) do ids[id] = true end
+        if next(ids) then
+            display:AddSlot("buff" .. spell, ids, level)
+            display:SetSlotEnabled("buff" .. spell, false)
+        end
+    end
+    return display
+end
+
+local function UpdateBuffButton(button, name)
+    local buffs = TotemTimers.CooldownBuffs
+    if not buffs then return end
+    local shownSpell
+    if name then
+        for spell in pairs(buffs) do
+            if IsSpellName(name, spell) then
+                shownSpell = spell
+                break
+            end
+        end
+    end
+    local round = not (button.SquareMask and button.SquareMask:IsShown())
+    local byShape = buffDisplays[button]
+    if shownSpell and not (byShape and byShape[round]) then
+        byShape = byShape or {}
+        byShape[round] = CreateBuffDisplay(button, round)
+        buffDisplays[button] = byShape
+    end
+    if not byShape then return end
+    for shape, display in pairs(byShape) do
+        for spell in pairs(buffs) do
+            display:SetSlotEnabled("buff" .. spell, shownSpell == spell and shape == round)
+        end
+    end
 end
 
 local function UpdateFlameShockButton(button, name)
@@ -448,6 +501,7 @@ local function UpdateActionButton(button)
     UpdateWeaponButton(button, timerName)
     UpdateResetGlowButton(button, timerName)
     UpdateClearcastingButton(button, timerName)
+    UpdateBuffButton(button, timerName)
     UpdateFlameShockButton(button, name)
     UpdateMaelstromButton(button, name)
 end
