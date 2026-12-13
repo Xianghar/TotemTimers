@@ -40,7 +40,6 @@ local MAELSTROM_SLOT = "maelstrom"
 -- Maelstrom displays by Gamepad UI button and shape (round: true/false), { count = AuraDisplay, glow = AuraDisplay }
 local maelstromDisplays = {}
 local FLAMESHOCK_SLOT = "flameshock"
-local FLAMESHOCK_TINT = { 0, 1, 0, 0.3 } -- like the player's range tint (SetupTimers.lua)
 local shieldDisplays = {} -- AuraDisplay by Gamepad UI button, kept once created (frames can't be destroyed)
 -- Flame Shock displays by Gamepad UI button and shape (round: true/false), { time = AuraDisplay, tint = AuraDisplay }
 local flameShockDisplays = {}
@@ -212,15 +211,10 @@ local function CreateFlameShockDisplays(button, round)
     local level = math.max(GetOverlayLevel(button) - button:GetFrameLevel(), 2)
     local spells = GetFlameShockAuraSpells()
     local displays = {}
-    displays.tint = TotemTimers.AuraDisplay:new(button, "target", {
-        dot = button, tint = true, maskAtlas = round and "CircleMask" or "SquareMask", maskInset = MASK_INSET,
-    })
-    if displays.tint then
-        displays.tint:SetDotColor(unpack(FLAMESHOCK_TINT))
-        displays.tint:AddSlot(FLAMESHOCK_SLOT, spells, level, "HARMFUL|PLAYER")
-    end
     displays.time = TotemTimers.AuraDisplay:new(button, "target", {
         textAnchor = button, noIcon = true, swipeTexture = round and CIRCLE_SWIPE or SQUARE_SWIPE, swipeInset = MASK_INSET,
+        -- the orange of the combat cooldowns' Flame Shock timer bar (CombatCDs.lua, SetBarColor)
+        swipeColor = { 1, 0.5, 0, 0.7 },
         forGamePad = true,
     })
     if displays.time then

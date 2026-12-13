@@ -331,6 +331,7 @@ TotemTimers.DefaultProfile = {
         StormstrikeOverlay = true,
         ClearcastingOverlay = true,
         LightningMasteryOverlay = true,
+        FarseerRageOverlay = true,
         EnhanceCDsOneRow = false,
 
 

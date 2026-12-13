@@ -360,6 +360,10 @@ TotemTimers.ClearcastingAuraSpells = { 16246 }
 -- side spell alert with the lightning bolt is shown while it is up
 TotemTimers.LightningMasteryAuraSpells = { 16166 }
 
+-- aura spell IDs of the buff of the talent Rage of the Farseer (425336; 30% attack speed, 25 s), the side spell alert
+-- in red and orange is shown while it is up
+TotemTimers.FarseerRageAuraSpells = { 425336 }
+
 -- aura spell IDs of all ranks of the totem buffs, by the buff of TotemData (rank 1), used by the aura containers
 -- of the range dots
 TotemTimers.TotemBuffAuraSpells = {
@@ -389,6 +393,7 @@ TotemTimers.CombatCooldownSpells = {
         SpellIDs.Searing,
         SpellIDs.Magma,
         SpellIDs.FireNova,
+        SpellIDs.ShamanisticRage, -- Rage of the Farseer on Forever
     },
     [1] = {
         SpellIDs.FlameShock,
@@ -398,6 +403,7 @@ TotemTimers.CombatCooldownSpells = {
         SpellIDs.Searing,
         SpellIDs.Magma,
         SpellIDs.FireNova,
+        SpellIDs.ElementalMastery, -- Lightning Mastery on Forever
     },
     [3] = {
         SpellIDs.FlameShock,

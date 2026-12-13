@@ -984,6 +984,7 @@ end
     end
     SettingsFunctions.ClearcastingOverlay = SettingsFunctions.StormstrikeOverlay
     SettingsFunctions.LightningMasteryOverlay = SettingsFunctions.StormstrikeOverlay
+    SettingsFunctions.FarseerRageOverlay = SettingsFunctions.StormstrikeOverlay
 
     SettingsFunctions.MaelstromIconSize = function(value)
         if TotemTimers.Maelstrom and TotemTimers.LayoutEnhanceCDs then

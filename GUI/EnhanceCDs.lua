@@ -273,7 +273,7 @@ TotemTimers.options.args.enhancecds = {
                     end,
                 },
 
-                lc = {
+                --[[ lc = {
                     order = 70,
                     type = "header",
                     name = L["Long Cooldowns"],
@@ -337,7 +337,7 @@ TotemTimers.options.args.enhancecds = {
                             timer:PlayStopPulse()
                         end
                     end
-                },
+                }, ]]
 
             },
         },
@@ -364,12 +364,12 @@ TotemTimers.options.args.enhancecds = {
             args = {
             },
         },
-        ["4"] = {
+        --[[ ["4"] = {
             order = 84,
             type = "group",
             name = L["Long Cooldowns"],
             args = {},
-        },
+        }, ]]
     },
 }
 
@@ -406,7 +406,7 @@ for spec = 1, 3 do
     }
 end
 
-if (TotemTimers.LongCooldownSpells) then
+--[[ if (TotemTimers.LongCooldownSpells) then
     for i,lc in pairs(TotemTimers.LongCooldownSpells) do
         local spellID = lc.spell
         TotemTimers.options.args.enhancecds.args["4"].args[tostring(spellID)] = {
@@ -423,7 +423,7 @@ if (TotemTimers.LongCooldownSpells) then
             end
         }
     end
-end
+end ]]
 
 
 local MaelstromName = SpellOptionName(SpellIDs.Maelstrom)
@@ -695,6 +695,21 @@ TotemTimers.options.args.enhancecds.args.options.args.LightningMasteryOverlay = 
     end,
     get = function(info)
         return TotemTimers.ActiveProfile.LightningMasteryOverlay
+    end,
+}
+
+TotemTimers.options.args.enhancecds.args.options.args.FarseerRageOverlay = {
+    order = 64,
+    type = "toggle",
+    name = SpellOptionName(TotemTimers.FarseerRageAuraSpells and TotemTimers.FarseerRageAuraSpells[1] or 425336),
+    desc = L["Farseer Rage Overlay Desc"],
+    hidden = function() return not TotemTimers.FarseerRageAuraSpells end,
+    set = function(info, val)
+        TotemTimers.ActiveProfile.FarseerRageOverlay = val
+        TotemTimers.ProcessSetting("FarseerRageOverlay")
+    end,
+    get = function(info)
+        return TotemTimers.ActiveProfile.FarseerRageOverlay
     end,
 }
 

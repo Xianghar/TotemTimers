@@ -66,6 +66,14 @@ local CLEARCASTING_SPELLS = {
 }
 TotemTimers.ClearcastingSpells = CLEARCASTING_SPELLS
 
+-- cooldown spells with a buff: while it is up the button shows the buff's time (number or timer bar) and a blue
+-- swipe (the bar timer's blue, like the Flame Shock swipe on Gamepad UI buttons) instead of the cooldown; the buff can
+-- be secret, so an AuraDisplay (buff) per cooldown button draws it, one slot per spell, enabled for the assigned spell
+local COOLDOWN_BUFFS = {
+    [SpellIDs.ElementalMastery] = TotemTimers.LightningMasteryAuraSpells, -- Lightning Mastery on Forever
+    [SpellIDs.ShamanisticRage] = TotemTimers.FarseerRageAuraSpells, -- Rage of the Farseer on Forever
+}
+
 -- Lightning Bolt only without the Maelstrom talent (with it, it glows at 5 Maelstrom stacks)
 function TotemTimers.IsClearcastingSpell(spellID)
     if not spellID or not CLEARCASTING_SPELLS[spellID] then return false end
@@ -136,6 +144,23 @@ function TotemTimers.CreateEnhanceCDs()
                 display:SetSlotEnabled(CLEARCASTING_SLOT, false)
                 cd.clearcastingDisplay = display
             end
+        end
+
+        local buffDisplay = TotemTimers.AuraDisplay:new(cd.button, "player", {
+            buff = true, swipeTexture = "Interface\\Buttons\\WHITE8X8", swipeColor = { 0.6, 0.6, 1, 0.7 },
+        })
+        if buffDisplay then
+            for spell, auras in pairs(COOLDOWN_BUFFS) do
+                local ids = {}
+                for _, id in pairs(auras) do ids[id] = true end
+                if next(ids) then
+                    -- above everything of the cooldown (swipe, GCD, the time frame at + 10, the timer bar), so
+                    -- only the buff is visible while it is up
+                    buffDisplay:AddSlot("buff" .. spell, ids, 11)
+                    buffDisplay:SetSlotEnabled("buff" .. spell, false)
+                end
+            end
+            cd.buffDisplay = buffDisplay
         end
     end
 
@@ -636,7 +661,9 @@ end
 --   sides while Lightning Mastery (TotemTimers.LightningMasteryAuraSpells) is up, option LightningMasteryOverlay;
 --   shifted inwards by half its width from the Clearcasting images (so they overlap by half) and drawn below them.
 --   It loses its color from top to bottom over the aura's duration (AuraDisplay image option drain)
-local LIGHTNING_MASTERY_SLOT = "lightningmastery"
+-- * Rage of the Farseer (TotemTimers.FarseerRageAuraSpells, option FarseerRageOverlay) the same way, as swirling crimson
+--   energy in the style of Bloodlust (textures/farseer_rage, tools/echo_lightning_texture.py bloodlust); see
+--   SIDE_OVERLAYS
 local PROC_LONG_SIDE = 256 * 0.8
 local PROC_SHORT_SIDE = 128 * 0.8
 local fulminationOverlay
@@ -699,44 +726,79 @@ local function MirrorClearcastingOverlay()
     right:SetPoint("CENTER", UIParent, "CENTER", ux - x, y - uy)
 end
 
--- the side spell alerts (Clearcasting, Lightning Mastery) shown by the options, only those with aura spells
+-- the side spell alerts: Clearcasting on the anchor, the inner ones (Lightning Mastery, Rage of the Farseer; talents
+-- of different trees, never both) further in by shift (part of the width, default half), below it. key: displays and
+-- preview textures, option, aura spells (TotemData), talent spell (preview), texture
+local SIDE_OVERLAYS = {
+    { key = "clearcasting", option = "ClearcastingOverlay", auras = "ClearcastingAuraSpells", slot = CLEARCASTING_SLOT,
+      texture = "Interface/AddOns/TotemTimers/textures/echo_of_the_elements" },
+    { key = "lightningMastery", option = "LightningMasteryOverlay", auras = "LightningMasteryAuraSpells",
+      slot = "lightningmastery", inner = true, talent = 16166,
+      texture = "Interface/AddOns/TotemTimers/textures/echo_lightning" },
+    { key = "farseerRage", option = "FarseerRageOverlay", auras = "FarseerRageAuraSpells",
+      slot = "farseerrage", inner = true, shift = 0.35, talent = 425336,
+      texture = "Interface/AddOns/TotemTimers/textures/farseer_rage",
+      -- the game's Bloodlust head effect (spells/bloodlust_player_state_head.m2) on the widest part of the swirl
+      -- (offset for the left side, mirrored on the right), partly transparent
+      model = { file = 165727, alpha = 1.0, size = 160, x = -16.8, y = 6.4 } },
+}
+
+-- the side spell alerts shown by the options (only those with aura spells), by key
 local function GetSideOverlaysShown(profile)
-    local overlay = clearcastingOverlay
-    local cc = profile.ClearcastingOverlay and #overlay.displays.clearcasting > 0 or false
-    local lm = profile.LightningMasteryOverlay and #overlay.displays.lightningMastery > 0 or false
-    return cc, lm
+    local shown = {}
+    for _, kind in ipairs(SIDE_OVERLAYS) do
+        shown[kind.key] = profile[kind.option] and #clearcastingOverlay.displays[kind.key] > 0 or false
+    end
+    return shown
+end
+
+-- the inner image of the Edit Mode preview: the one of the known talent, else the first shown one
+local function GetPreviewInnerKey(shown)
+    local first
+    for _, kind in ipairs(SIDE_OVERLAYS) do
+        if kind.inner and shown[kind.key] then
+            if IsPlayerSpell(kind.talent) then return kind.key end
+            first = first or kind.key
+        end
+    end
+    return first
 end
 
 local function UpdateClearcastingOverlay()
     local overlay = clearcastingOverlay
     local profile = TotemTimers.ActiveProfile
     if not overlay or not profile then return end
-    local cc, lm = GetSideOverlaysShown(profile)
+    local shown = GetSideOverlaysShown(profile)
     overlay:SetAlpha(GetProcOverlayAlpha())
-    for _, display in ipairs(overlay.displays.clearcasting) do
-        display:SetSlotEnabled(CLEARCASTING_SLOT, cc)
-    end
-    for _, display in ipairs(overlay.displays.lightningMastery) do
-        display:SetSlotEnabled(LIGHTNING_MASTERY_SLOT, lm)
+    for _, kind in ipairs(SIDE_OVERLAYS) do
+        for _, display in ipairs(overlay.displays[kind.key]) do
+            display:SetSlotEnabled(kind.slot, shown[kind.key])
+        end
     end
     MirrorClearcastingOverlay()
     -- preview of the images while the Edit Mode is open; its OnUpdate keeps the right side mirrored while the
     -- left one is dragged
     local preview = overlay.preview
-    for _, texture in ipairs(preview.clearcasting) do texture:SetShown(cc) end
-    for _, texture in ipairs(preview.lightningMastery) do texture:SetShown(lm) end
+    local innerKey = GetPreviewInnerKey(shown)
+    local any = false
+    for _, kind in ipairs(SIDE_OVERLAYS) do
+        local previewShown = kind.inner and kind.key == innerKey or not kind.inner and shown[kind.key]
+        any = any or previewShown
+        for _, texture in ipairs(preview[kind.key]) do texture:SetShown(previewShown) end
+    end
     preview:SetAlpha(GetProcOverlayAlpha())
-    preview:SetShown((cc or lm) and TotemTimers.IsInEditMode and TotemTimers.IsInEditMode() or false)
+    preview:SetShown(any and TotemTimers.IsInEditMode and TotemTimers.IsInEditMode() or false)
 end
 
 -- the left images' regions, for the Edit Mode selection of their anchor (nil without a side spell alert)
 function TotemTimers.GetClearcastingOverlayRegions()
     local profile = TotemTimers.ActiveProfile
     if not clearcastingOverlay or not profile then return end
-    local cc, lm = GetSideOverlaysShown(profile)
+    local shown = GetSideOverlaysShown(profile)
     local regions = {}
-    if cc then regions[#regions + 1] = clearcastingOverlay.regions.LEFT end
-    if lm then regions[#regions + 1] = clearcastingOverlay.lightningRegions.LEFT end
+    if shown.clearcasting then regions[#regions + 1] = clearcastingOverlay.regions.LEFT end
+    local innerKey = GetPreviewInnerKey(shown)
+    if innerKey then regions[#regions + 1] = clearcastingOverlay.innerRegions[innerKey].LEFT end
     return #regions > 0 and regions or nil
 end
 
@@ -765,20 +827,18 @@ function TotemTimers.CreateProcOverlays()
         end
         return next(set) and set
     end
-    local ccSpells = SpellSet(TotemTimers.ClearcastingAuraSpells)
-    local lmSpells = SpellSet(TotemTimers.LightningMasteryAuraSpells)
 
     -- the left side on its anchor (by default beside the square frame at the screen center), the right side
-    -- mirrored (MirrorClearcastingOverlay); the Clearcasting regions are the position of both spell alerts
+    -- mirrored (MirrorClearcastingOverlay); the Clearcasting regions are the position of all side spell alerts
     local overlay = CreateFrame("Frame", "TotemTimers_ClearcastingOverlay", UIParent)
     clearcastingOverlay = overlay
     overlay:SetSize(PROC_LONG_SIDE, PROC_LONG_SIDE)
     overlay:SetPoint("CENTER", UIParent, "CENTER")
     overlay:SetFrameStrata(strata)
     overlay:EnableMouse(false)
-    overlay.displays = { clearcasting = {}, lightningMastery = {} }
+    overlay.displays = {}
     overlay.regions = {}
-    overlay.lightningRegions = {}
+    overlay.innerRegions = {}
     local preview = CreateFrame("Frame", nil, UIParent)
     preview:SetAllPoints(UIParent)
     preview:SetFrameStrata(strata)
@@ -789,30 +849,49 @@ function TotemTimers.CreateProcOverlays()
     preview:RegisterEvent("DISPLAY_SIZE_CHANGED")
     preview:RegisterEvent("UI_SCALE_CHANGED")
     preview:SetScript("OnEvent", MirrorClearcastingOverlay)
-    preview.clearcasting = {}
-    preview.lightningMastery = {}
+    for _, kind in ipairs(SIDE_OVERLAYS) do
+        overlay.displays[kind.key] = {}
+        preview[kind.key] = {}
+    end
     overlay.preview = preview
 
-    local function AddImage(kind, region, side, texture, spells, slot, drain)
-        local previewTexture = preview:CreateTexture(nil, kind == "clearcasting" and "ARTWORK" or "BORDER")
+    -- the image of a side spell alert, losing its color from top to bottom over the aura's duration (drain)
+    local function AddImage(kind, region, side)
+        local previewTexture = preview:CreateTexture(nil, kind.inner and "BORDER" or "ARTWORK")
         previewTexture:SetAllPoints(region)
-        previewTexture:SetTexture(texture)
+        previewTexture:SetTexture(kind.texture)
         if side == "RIGHT" then previewTexture:SetTexCoord(1, 0, 0, 1) end
-        table.insert(preview[kind], previewTexture)
+        table.insert(preview[kind.key], previewTexture)
+        local model
+        if kind.model then
+            model = { file = kind.model.file, alpha = kind.model.alpha, size = kind.model.size,
+                      x = (side == "RIGHT" and -1 or 1) * kind.model.x, y = kind.model.y }
+            pcall(function()
+                local previewModel = CreateFrame("PlayerModel", nil, preview)
+                previewModel:SetSize(model.size, model.size)
+                previewModel:SetPoint("CENTER", region, "CENTER", model.x, model.y)
+                previewModel:SetKeepModelOnHide(true)
+                previewModel:SetModel(model.file)
+                previewModel:SetModelAlpha(model.alpha)
+                table.insert(preview[kind.key], previewModel)
+            end)
+        end
+        local spells = SpellSet(TotemTimers[kind.auras])
         if not spells then return end
         local display = TotemTimers.AuraDisplay:new(region, "player", {
             image = {
                 region = region,
-                texture = texture,
+                texture = kind.texture,
                 applications = 0,
                 pulse = true,
-                drain = drain,
+                drain = true,
+                model = model,
                 texCoord = side == "RIGHT" and { 1, 0, 0, 1 } or nil,
             },
         })
         if display then
-            display:AddSlot(slot, spells, 3)
-            table.insert(overlay.displays[kind], display)
+            display:AddSlot(kind.slot, spells, 3)
+            table.insert(overlay.displays[kind.key], display)
         end
     end
 
@@ -823,17 +902,21 @@ function TotemTimers.CreateProcOverlays()
             region:SetPoint("CENTER", TotemTimers_ClearcastingFrame, "CENTER")
         end
         overlay.regions[side] = region
-        -- the lightning half a width further in, below the Clearcasting image
-        local lightning = CreateFrame("Frame", nil, overlay)
-        lightning:SetSize(PROC_SHORT_SIDE, PROC_LONG_SIDE)
-        lightning:SetPoint("CENTER", region, "CENTER", (side == "LEFT" and 1 or -1) * PROC_SHORT_SIDE / 2, 0)
-        lightning:SetFrameLevel(overlay:GetFrameLevel() + 1)
         region:SetFrameLevel(overlay:GetFrameLevel() + 10)
-        overlay.lightningRegions[side] = lightning
-        AddImage("clearcasting", region, side, "Interface/AddOns/TotemTimers/textures/echo_of_the_elements",
-                ccSpells, CLEARCASTING_SLOT, true)
-        AddImage("lightningMastery", lightning, side, "Interface/AddOns/TotemTimers/textures/echo_lightning",
-                lmSpells, LIGHTNING_MASTERY_SLOT, true)
+        for _, kind in ipairs(SIDE_OVERLAYS) do
+            local target = region
+            if kind.inner then
+                -- the inner spell alerts further in by their shift, below the Clearcasting image
+                target = CreateFrame("Frame", nil, overlay)
+                target:SetSize(PROC_SHORT_SIDE, PROC_LONG_SIDE)
+                target:SetPoint("CENTER", region, "CENTER",
+                    (side == "LEFT" and 1 or -1) * PROC_SHORT_SIDE * (kind.shift or 0.5), 0)
+                target:SetFrameLevel(overlay:GetFrameLevel() + 1)
+                overlay.innerRegions[kind.key] = overlay.innerRegions[kind.key] or {}
+                overlay.innerRegions[kind.key][side] = target
+            end
+            AddImage(kind, target, side)
+        end
     end
 
     TotemTimers.UpdateProcOverlays()
@@ -987,6 +1070,11 @@ local function SetCooldownSpell(cd, spell)
     UpdateStopPulse(cd)
     if cd.clearcastingDisplay then
         cd.clearcastingDisplay:SetSlotEnabled(CLEARCASTING_SLOT, TotemTimers.IsClearcastingSpell(spell))
+    end
+    if cd.buffDisplay then
+        for buffSpell in pairs(COOLDOWN_BUFFS) do
+            cd.buffDisplay:SetSlotEnabled("buff" .. buffSpell, buffSpell == spell)
+        end
     end
     if not spell then return end
 

@@ -104,7 +104,8 @@ end)
 -- options, for parents that aren't XiTimers buttons (without time, icons, count):
 --   textAnchor: region the time (or the charges) is centered on, instead of the parent's time string
 --   noIcon: the slot buttons show no icon (the parent shows one itself)
---   swipeTexture, swipeInset: texture (e.g. round) and inset from the edges of the swipe
+--   swipeTexture, swipeInset, swipeColor: texture (e.g. round), inset from the edges and color ({ r, g, b, a }) of
+--     the swipe
 --   forGamePad: the time is formatted for Gamepad UI buttons (no "s" for seconds, see XiTimers.GetTimeFormatter)
 --   dot: texture the slot buttons show a dot over (dot mode, see above)
 --   tint, maskAtlas, maskInset: dot mode with a tint over the dot region (see above)
@@ -113,13 +114,21 @@ end)
 --   image: { region = region, texture = path, applications = n, exact = bool, pulse = bool, texCoord = {...} }:
 --     image mode, the texture over the region while the aura has n stacks (exact) or at least n stacks (0: while
 --     the aura is up), optionally pulsing, texCoord: arguments of SetTexCoord (e.g. mirrored) (see InitImageButton);
---     drain = true: shown while the aura is up, losing its color from top to bottom over the aura's duration
+--     drain = true: shown while the aura is up, losing its color from top to bottom over the aura's duration;
+--     model = { file = fileDataID, alpha = a, size = n, x = dx, y = dy }: a 3D model (e.g. a spell effect) shown with
+--     the image, centered on the region with the offset, size x size, with alpha a (not drained: masks don't apply
+--     to models)
+--   buff = true: normal mode on an XiTimers button (keeps its timer, unlike the other options) for a buff shown over
+--     the timer's own time (e.g. the combat cooldowns' buff spells): always a swipe (with swipeColor/swipeTexture),
+--     also with the time on a timer bar, whose bar gets an opaque underlay. To hide the timer's own time completely,
+--     add the slot above the button's time frame (level 11, XiTimers puts it 10 above the button): the slot's icon
+--     covers swipe and number
 function AuraDisplay:new(parent, unit, options)
     if not IsAuraContainerAvailable() then return end
     local display = setmetatable({}, AuraDisplay)
     display.parent = parent
     -- XiTimers timer of the button, if any
-    display.timer = not options and parent.timer or nil
+    display.timer = (not options or options.buff) and parent.timer or nil
     display.textAnchor = options and options.textAnchor
     display.noIcon = options and options.noIcon or false
     display.dot = options and options.dot
@@ -128,9 +137,11 @@ function AuraDisplay:new(parent, unit, options)
     display.maskInset = options and options.maskInset or 0
     display.swipeTexture = options and options.swipeTexture
     display.swipeInset = options and options.swipeInset or 0
+    display.swipeColor = options and options.swipeColor
     display.forGamePad = options and options.forGamePad or false
     display.glow = options and options.glow
     display.image = options and options.image
+    display.buff = options and options.buff or false
     display.dotColor = { 1, 1, 1, 1 }
     display.unit = unit or "player"
     -- slot definitions in the order they were added
@@ -287,6 +298,12 @@ function AuraDisplay:CreateTimerBar(button, showDuration)
     bar:SetStatusBarColor(unpack(config.barColor))
 
     -- the background is the full bar of XiTimers' background status bar
+    -- buff: an opaque underlay, so the timer's own bar (the cooldown) doesn't show through the background
+    if self.buff then
+        local underlay = bar:CreateTexture(nil, "BACKGROUND", nil, -8)
+        underlay:SetAllPoints(bar)
+        underlay:SetColorTexture(0, 0, 0, 1)
+    end
     local background = bar:CreateTexture(nil, "BACKGROUND")
     background:SetAllPoints(bar)
     background:SetTexture(config.texture)
@@ -617,6 +634,21 @@ function AuraDisplay:InitImageButton(button, frameLevel, regions)
         end)
     end
 
+    if image.model then
+        -- a child of the bar: shown by the game together with the image; kept loaded while hidden
+        pcall(function()
+            local m = image.model
+            local model = CreateFrame("PlayerModel", nil, bar)
+            model:SetSize(m.size, m.size)
+            model:SetPoint("CENTER", image.region, "CENTER", m.x or 0, m.y or 0)
+            model:SetFrameLevel(bar:GetFrameLevel() + 2)
+            model:SetKeepModelOnHide(true)
+            model:SetModel(m.file)
+            model:SetModelAlpha(m.alpha or 1)
+            regions.model = model
+        end)
+    end
+
     if image.pulse then
         local ok, animation = pcall(function()
             local group = animator:CreateAnimationGroup()
@@ -685,7 +717,7 @@ function AuraDisplay:InitSlotButton(button, frameLevel, regions)
     texts:SetAllPoints(button)
     texts:SetFrameLevel(level + (iconAboveBar and 3 or 1))
 
-    if config.timeShown and config.showSwirl then
+    if config.timeShown and (config.showSwirl or self.buff) then
         local cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
         if iconAboveBar then cooldown:SetFrameLevel(level + 3) end
         local swipeRegion = icon or parent
@@ -694,10 +726,14 @@ function AuraDisplay:InitSlotButton(button, frameLevel, regions)
             cooldown:SetPoint("TOPLEFT", swipeRegion, "TOPLEFT", inset, -inset)
             cooldown:SetPoint("BOTTOMRIGHT", swipeRegion, "BOTTOMRIGHT", -inset, inset)
             cooldown:SetSwipeTexture(self.swipeTexture)
-            cooldown:SetSwipeColor(0, 0, 0, 0.8)
             cooldown:SetDrawEdge(false)
         else
             cooldown:SetAllPoints(swipeRegion)
+        end
+        if self.swipeColor then
+            cooldown:SetSwipeColor(unpack(self.swipeColor))
+        elseif self.swipeTexture then
+            cooldown:SetSwipeColor(0, 0, 0, 0.8)
         end
         cooldown:SetDrawBling(false)
         cooldown:SetHideCountdownNumbers(true)

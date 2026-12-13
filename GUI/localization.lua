@@ -226,6 +226,7 @@ L["Spell Alerts"] = true
 L["Stormstrike Overlay Desc"] = "Shows a spell alert above your character (above the lightning bolt icon when that is shown there) while the Stormstrike button glows after its cooldown was reset. Uses the game's Spell Alert Opacity setting"
 L["Clearcasting Overlay Desc"] = "Shows a spell alert to the left and right of your character while Clearcasting (Elemental Focus) is active. Uses the game's Spell Alert Opacity setting"
 L["Lightning Mastery Overlay Desc"] = "Shows lightning to the left and right of your character while Lightning Mastery is active, losing its color from top to bottom as the effect runs out. It sits half under the Clearcasting spell alert and moves with it in Edit Mode. Uses the game's Spell Alert Opacity setting"
+L["Farseer Rage Overlay Desc"] = "Shows a crimson spell alert to the left and right of your character while Rage of the Farseer is active, losing its color from top to bottom as the effect runs out. It sits half under the Clearcasting spell alert and moves with it in Edit Mode. Uses the game's Spell Alert Opacity setting"
 L["Shield Sound Desc"] = "Plays a sound when Lightning Shield or Water Shield is removed: expired, last charge used or replaced by another shield. Sound only, no text message."
 
 L["Arena"] = true

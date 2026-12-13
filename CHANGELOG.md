@@ -2,7 +2,8 @@
 
 ## 20.36
 - Better support for Ancient Mana Totem
-- Added Clearcasting and Stormstrike reset spell overlay
+- Added spell overlays for Clearcasting, Stormstrike reset, Lightning Mastery and Rage of the Farseer
+- Added Lightning Mastery and Rage of the Farseer to combat cooldowns
 
 ## 20.35
 - Added glow for Clearcasting
